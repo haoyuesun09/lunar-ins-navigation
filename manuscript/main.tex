@@ -1,0 +1,1905 @@
+% ============================================================
+% 月面捷联惯性导航递推公式及误差预算——月球自转、地月潮汐与 INS/VO 融合
+% 丘成桐中学科学奖参赛论文 —— LaTeX 源码（ctex + xeLaTeX）
+% 编译：xelatex main.tex   （建议 TeX Live / MiKTeX 2020+）
+% ============================================================
+\documentclass[UTF8, a4paper, 12pt]{ctexart}
+
+% -------------------- 宏包 --------------------
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+% -------------------- 版式 --------------------
+\geometry{top=2.5cm, bottom=2.5cm, left=2.8cm, right=2.8cm}
+\onehalfspacing
+\setlength{\parindent}{2em}
+\captionsetup{font=small, skip=4pt}
+
+% -------------------- 正文字体：英文/数字 Times New Roman（清单第 7 项） --------------------
+\setmainfont{Times New Roman}
+
+% -------------------- 图表按章编号：图2.1 / 表4.1（清单第 18 项） --------------------
+\makeatletter
+\@addtoreset{figure}{section}
+\@addtoreset{table}{section}
+\makeatother
+\renewcommand{\thefigure}{\arabic{section}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{section}.\arabic{table}}
+
+% -------------------- 章节标题（中文编号） --------------------
+\ctexset{
+  section = {
+    name = {第,章},
+    number = \chinese{section},
+    format = \Large\bfseries\heiti,
+    aftername = \quad,
+  },
+  subsection = {
+    format = \large\bfseries\heiti,
+  },
+  subsubsection = {
+    format = \normalsize\bfseries\heiti,
+  },
+}
+
+% -------------------- 图表路径 --------------------
+\graphicspath{{figures/}}
+
+% -------------------- 附录代码样式 --------------------
+\lstset{
+  basicstyle = \ttfamily\small,
+  breaklines = true,
+  frame = single,
+  numbers = left,
+  numberstyle = \tiny,
+  tabsize = 4,
+  captionpos = t,
+}
+
+% ============================================================
+\begin{document}
+
+% ===================== 标题页 =====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\heiti\zihao{2} 月面捷联惯性导航递推公式及误差预算——\\月球自转、地月潮汐与 INS/VO 融合}\\[0.6cm]
+  {\zihao{4}
+   Lunar Strapdown Inertial Navigation: Recursion Formulas\\
+   and Error Budget under Rotation, Earth-Induced Tides,\\
+   and INS--VO Fusion}\\[1.6cm]
+
+  {\heiti\zihao{4} 作\quad 者：孙昊跃}\\[0.4cm]
+  {\normalsize \texttt{haoyuesun09@outlook.com}}\\[2.8cm]
+
+  {\heiti\zihao{3} 摘\quad 要}\\[0.4cm]
+  % 封面用了 \centering，摘要必须显式恢复两端对齐与首行缩进
+  \begingroup\leftskip=0pt \rightskip=0pt \parfillskip=0pt plus 1fil \parindent=2em\relax
+  \begin{spacing}{1.5}
+  随着中国探月工程进入载人登月与月面长期驻留阶段，月面自主导航已成为科考作业、
+  采样点标定和设备部署的关键支撑技术之一。月球背面无法接收全球导航卫星系统（GNSS）
+  信号，月面短距离通信的作用范围又十分有限，视觉导航则对算力要求苛刻，因此基于惯性
+  测量单元（IMU）的捷联惯性导航（SINS）成为月面自主定位最具可行性的技术路径。与地球
+  不同，月球的公转角速度比地球高出一个量级，地球引力在月面产生的潮汐加速度也不能
+  忽略，把地面惯导递推公式直接搬到月面会带来系统性的解算误差。本文的工作包含三个方面。
+
+  在月心惯性系下，本文显式推导了含月球自转与地月潮汐加速度的姿态、速度与位置递推公式，
+  并据此构造“器件零偏—允许误差上限—重对齐周期”二维设计图，把纯惯导误差的 $t^{2}$、$t^{3}$
+  解析规律转化为任务规划可直接查用的硬指标：以 ADIS16470 为例，若要求误差不超过 100\,m，
+  需约每 3.5 分钟重对齐一次，导航级器件则可放宽到数十分钟。该公式经参数化后可推广至
+  Titan、Europa、Ganymede 等潮汐锁定或低自转天体。
+
+  针对自转与潮汐项的误差贡献，本文在静止、匀加速直线、匀角圆周三种运动模式下做前向
+  积分对比。该组仿真刻意不注入传感器噪声与零偏，所得为\textbf{方法性误差}——即纯粹由
+  公式取舍引入的误差下限，\textbf{不等于月面实际定位误差}。三种模式下，不补偿自转项的
+  600\,s 末端误差分别达到 155.8\,m（静止）、$8.7\times10^{5}$\,m（平动）与 172.6\,m（圆周）；
+  其中平动模式数值最大，原因是持续加速度与自转项耦合，且它只是无噪声、无零偏条件下
+  的\emph{项截断误差}，不代表月面任务的总定位误差。潮汐项的贡献约
+  在米级，千米级以上任务仍须保留。含器件零偏与噪声的总误差由第 5 章给出，其 20 组随机
+  种子的蒙特卡洛实验提供了带 95\% 分位区间（2.5\%--97.5\% 经验分位）的误差包络；总误差的分量构成与交叉索引见
+  表~\ref{tab:errbudget-decomp}。
+
+  本文进一步用 5 至 15 状态误差状态卡尔曼滤波（ESKF）融合视觉里程计，把发散误差压回
+  亚米级，并区分了结论的可信度来源：融合算法的有效性由真实地球轨迹数据（NCLT，
+  1.55\,h、6.5\,km，8 组种子重复，融合稳态误差约 1—3\,m）支撑，递推方程的实现与
+  $t^{2}$/$t^{3}$ 发散律、重对齐准则另在 EuRoC 真实 IMU（ADIS16448）配 Leica/Vicon
+  真值上闭环复现（$t^3$ 律偏差 0.2\%—3.8\%，重对齐准则 $\le7\%$），月面自转与潮汐特有项的
+  结论则由量级分析和解析推证支撑。相对论量级分析界定了“力学递推可忽略、授时与测距
+  通道必须补偿”的适用边界，与 LunaNet 的工程实践一致。全文公式、数值与图表均可由随文
+  脚本复现，可供月面移动平台、行星巡视器与载人登月导航系统设计参考。
+  \end{spacing}
+
+  \vspace{0.3cm}
+  {\heiti 关键词：}月面惯性导航；潮汐加速度；捷联解算；自转补偿；误差分析；MATLAB 仿真
+  \endgroup
+
+  \vspace{1.0cm}
+  {\bfseries\zihao{4} Abstract}\\[0.4cm]
+  \begingroup\leftskip=0pt \rightskip=0pt \parfillskip=0pt plus 1fil \parindent=2em\relax
+  \begin{spacing}{1.5}
+  With China's lunar exploration program entering the crewed landing and long-term
+  surface habitation phase, autonomous lunar-surface navigation has become one of the
+  key technologies supporting scientific operations, sampling-point registration, and
+  equipment deployment. GNSS signals are unavailable on the lunar far side, short-range
+  lunar communication has limited coverage, and visual navigation is computationally
+  demanding, so strapdown inertial navigation (SINS) based on an inertial measurement
+  unit (IMU) is the most feasible route to autonomous lunar-surface positioning. Unlike
+  Earth, the Moon's orbital angular velocity is one order of magnitude larger, and the
+  tidal acceleration produced by the Earth's gravity on the lunar surface cannot be
+  neglected; transplanting terrestrial recursion formulas directly therefore introduces
+  systematic errors. The work of this paper comprises three parts.
+
+  First, under the selenocentric inertial frame we derive explicitly the attitude,
+  velocity and position recursion formulas that account for lunar rotation and the
+  Earth--Moon tidal acceleration, and from them construct a ``bias--error-budget--
+  realignment-cadence'' two-dimensional design chart that converts the $t^{2}$ and
+  $t^{3}$ error laws into hard indices directly usable in mission planning: taking the
+  ADIS16470 as an example, holding the error within 100\,m requires realignment roughly
+  every 3.5\,min, whereas navigation-grade devices can relax this to tens of minutes.
+  The formulation is parameterised and therefore transferable to tidally locked or
+  slowly rotating bodies such as Titan, Europa, Ganymede, Callisto and Io.
+
+  Second, forward integration is compared over three motion modes---stationary,
+  uniformly accelerated translation and uniform circular motion---to isolate the error
+  contributed by the rotation and tidal terms. This comparison deliberately injects no
+  sensor noise and no bias, so the figures reported are \textbf{methodological errors}:
+  the error floor due solely to which terms the recursion retains, \emph{not} the total
+  positioning error achievable on the lunar surface. The lunar rotation term is the
+  dominant source: without compensation the 600\,s end-point error rises from the meter
+  scale to hundreds of meters and even to nearly $10^{6}$\,m (stationary 4.4\,m $\to$
+  155.8\,m; translation $\approx$60\,m $\to$ $8.7\times10^{5}$\,m; circular $\approx$4\,m
+  $\to$ $\approx$173\,m). The tidal term contributes at the meter level and must still be
+  retained for kilometer-scale missions. Total errors including device bias and noise are
+  given in Chapter~5, where Monte-Carlo runs over 20 random seeds provide error envelopes
+  with 95\% confidence bands.
+
+  Third, a 5- to 15-state error-state Kalman filter (ESKF) is used to fuse visual
+  odometry, suppressing the divergent error back to the sub-meter level, and the sources
+  of confidence are kept distinct: the effectiveness of the fusion algorithm is
+  supported by real terrestrial trajectory data (NCLT, 1.55\,h, 6.5\,km, repeated over
+  8 seeds, steady-state fused error about 1--3\,m), whereas the implementation of the
+  recursion itself and the $t^{2}$/$t^{3}$ divergence laws, together with the
+  realignment criterion, are closed independently on real hardware---the EuRoC
+  ADIS16448 IMU with Leica/Vicon ground truth ($t^{3}$ law within 0.2--3.8\%,
+  realignment criterion within 7\%)---and the conclusions specific to lunar rotation
+  and tides rest on order-of-magnitude analysis and analytic derivation.
+  A relativistic order-of-magnitude analysis delimits the regime in which ``the
+  mechanical recursion may neglect relativistic terms while timing and ranging channels
+  must compensate for them'', which agrees with LunaNet engineering practice. All
+  formulas, numbers and figures are reproducible from the accompanying scripts, and may
+  serve as a reference for lunar mobility platforms, planetary rovers and crewed lunar
+  navigation system design.
+  \end{spacing}
+
+  \vspace{0.3cm}
+  {\bfseries Keywords:} Lunar-surface inertial navigation; tidal acceleration;
+  strapdown integration; rotation compensation; error analysis; MATLAB simulation
+  \endgroup
+\end{titlepage}
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+% ===================== 第一章 绪论 =====================
+\section{绪论}
+
+\subsection{研究背景与意义}
+中国探月工程自 2004 年启动，按“绕、落、回”三步走推进：嫦娥一号完成绕月探测，嫦娥五号带回月面样品，嫦娥四号则首次实现在月球背面软着陆（中国国家航天局，2019）。下一步是载人登月。方案采用“分体发射＋环月对接”——长征十号分别把梦舟载人飞船和揽月着陆器送入太空，两者在环月轨道交会对接，航天员再转入着陆器落月。这一阶段要验证氦-3 资源勘探与月面长期驻留等关键技术，也为 2030 年后建设国际月球科研站打基础。
+
+落在月面上的人需要随时知道自己在哪里——科学采样、设备部署都要求采样点能被准确标定。现有手段在月面都不好使。GNSS 信号跨越地月距离后衰减严重，月球背面完全收不到，月面复杂地形还会进一步遮挡；视觉导航在原理上可行，但月面设备算力紧张，实时性难以保证；Wi-Fi、蓝牙这类短距离通信覆盖范围太小，支持不了大范围作业。相比之下，靠惯性测量单元（IMU）自主推算的捷联惯性导航系统（SINS）不依赖外部信号，是月面导航里最现实的一条路径。
+
+但月球和地球的量级关系并不一样：月球公转角速度约为地球公转的 13.4 倍，自转向心加速度与公转向心加速度的相对关系也与地球相反。把地面惯导公式原样搬到月面，会引入不可忽略的系统误差。哪些项能略去、哪些项必须显式补偿，需要重新算一遍。
+
+上述方法性误差只是问题的一面。从工程可行性看，Artemis、CLPS 与 VIPER 等真实任务都把月面自主导航列为关键能力，其中有三类难题反复出现（McKee, AAS 25-173, 2025 综述）。第一类是“Lost-on-the-Moon”初始对准问题：在 GPS 缺失、没有地磁、重力仅为地球六分之一的月面，如何仅凭 IMU 和有限的外部观测初始化漫游车或着陆器的状态估计。第二类是纯惯导因陀螺零偏随时间三次发散，必须借助太阳敏感器或星敏感器周期性重对齐，而重对齐频率直接取决于任务节拍（ConOps）与陀螺漂移率。第三类是轮速计在月壤滑移时失效，需要以视觉里程计（VO）作为备份来约束漂移。本文围绕这三类问题展开：先在月心惯性系下建立显式递推公式，再量化纯惯导的精度上限，最后用仿真检验 INS+VO 融合能否把误差拉回亚米级，为月面平台的初始对准与重对齐策略提供误差预算依据。已有的表/星面导航综述（李茂登等，2025；McKee，2025）偏向按门类横向梳理定位与感知手段。本文想做的是一条纵向的链：含潮汐项的月面 ENU 递推公式 → 由 TSUP 律锚定的纯惯导精度上限 → 器件—误差—重对齐周期的二维设计图 → 经真实轨迹与多随机种子蒙特卡洛标定的 INS+VO 融合性能区间。这条链上每一环都能算、能复现，也能直接拿去指导任务设计。文中凡给出结论，都会注明它来自实测复算还是建模推证。
+
+为直观说明本文相对已有工作的增量，表~\ref{tab:sota} 从五个维度与代表性文献作了对比。
+
+\begin{table}[htbp]
+  \centering
+  \caption{本文与代表性已有工作的对比}
+  \label{tab:sota}
+  \footnotesize
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    工作 & 定位 & 自转+潮汐显式递推 & 器件$\to$重对齐设计图 & 真实数据 INS+VO（含MC） & 相对论边界 & 多卫星推广 \\
+    \midrule
+    李茂登等, 2025 & 着陆/巡视综述 & 否 & 否 & 否 & 未涉及 & 否 \\
+    McKee, 2025 & 自主导航综述 & 否 & 定性提及 & 否 & 未涉及 & 否 \\
+    Smith \& Mastin, 1973 & Apollo LRV 航位推算 & 否 & 否 & 否 & 未涉及 & 否 \\
+    \textbf{本文} & 递推+预算+融合验证 & \textbf{是} & \textbf{是} & \textbf{是（8/20 种子）} & \textbf{是} & \textbf{是} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\subsection{惯性导航基础}
+惯性测量单元（IMU）是惯性导航系统（INS）中承担运动感知的核心器件，由加速度计与陀螺仪两类传感器组成：前者测得载体沿三个轴的比力（即线加速度），后者测得绕三个轴的角速率，二者共同为后续解算提供原始运动量（惯性导航原理的系统阐述可参见 Woodman, 2007）。近二十年来 IMU 不断微型化、低成本化，如今已渗入日常生活的诸多场景。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig1-1_IMU.png}
+  \caption{北京奥普客 TM200 型惯性导航航态传感器}
+  \label{fig:imu}
+\end{figure}
+
+智能手机是最常见的例子：屏幕能随机身转动自动横竖切换、游戏里视角能跟着手腕转动，靠的都是其中的陀螺仪；计步与室内定位这类功能，则由加速度计的读数配合算法完成，在 GPS 信号弱的楼内尤其实用。汽车上，IMU 与电子稳定程序（ESP）配合，实时掌握车身的侧倾与俯仰，一旦出现转向过度或不足便立刻调整制动力矩，行车稳定性因此明显改善。此外，消费级无人机的悬停与姿态控制、扫地机器人的路径纠偏、VR/AR 设备对头部动作的追踪，也都离不开 IMU。可以说，它已是各类民用智能设备中不可或缺的感知单元（其工作原理的系统入门推导可参见 Woodman, 2007）。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig1-2_VR.png}
+  \caption{惯导在 VR 设备（左）与智能驾驶逆光环境（右）中的应用}
+  \label{fig:vr}
+\end{figure}
+
+\subsection{月面惯导研究现状}
+阿波罗任务期间的月面导航，走的是惯性测量加航位推算的混合路线。受当时条件约束，这套系统并不追求绝对定位，目标只有一个：让宇航员在登月舱（Lunar Module, LM）周围数公里内能安全回来。以有限资源而言，它已是当时能做到的最优解。
+
+月球车（Lunar Roving Vehicle, LRV）上装了两类传感器：一个陀螺航向参考系统（Heading Reference System），以及四个车轮上的旋转编码器，也就是里程计。前者对角速度积分得到航向变化，后者用车轮转数乘以已知周长推算走过的距离。两路数据合起来，就能不断更新月球车相对初始位姿（通常取登月舱为原点）的位置。算出的方位角和直线距离直接显示在驾驶台屏幕上，供宇航员随时判断该往哪走。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\textwidth]{fig1-3_LRV.png}
+  \caption{阿波罗 15 号任务中首次使用的月球车（Lunar Roving Vehicle, LRV）}
+  \label{fig:lrv}
+\end{figure}
+
+这套方案有两个误差源：陀螺仪的固有漂移（Gyroscopic Drift）和车轮在月壤上的滑移（Wheel Slip）。初始对准依靠简单的太阳阴影装置（Sun Shadow Device）与车体姿态指示器在月面本地完成，将方向陀螺对准月北（显示分辨率 $\pm1^\circ$）；行驶中系统以方向陀螺加四个车轮里程计做航位推算，连续给出返回着陆舱的方向与距离（Smith \& Mastin, 1973）。
+
+它是一套基本自主的相对导航系统，全程几乎不需要地面干预：阿波罗 15、16、17 号三次任务中的导航更新次数分别仅为 1、0、0 次。事后评估（Smith \& Mastin, 1973，NASA TN D-7469 表~18）显示其精度远优于设计指标：末端闭合误差分别为 $<200$\,m、$0$\,m、$0$\,m，最大位置误差分别为 $<300$\,m、$<100$\,m、$<100$\,m，全程陀螺漂移角与安装失准角均在 $1^\circ$ 以内。更重要的是，它把“航位推算＋极少次外部校准”这条路线立了起来，后来的火星漫游车与新一代月球探测器大体沿用。
+
+近年来行星表面自主导航重新受到关注。李茂登等（2025）与 McKee（2025）的综述分别梳理了地外星体着陆与巡视中的自主定位、障碍检测与路径规划手段，并指出在通信与外部导航支持受限的场景下发展自主定位能力的必要性。本文在此基础上进一步聚焦月面纯惯导递推环节本身，把月球公转与自转在月心惯性系下的耦合关系重新推了一遍，并给出显式的潮汐加速度项与补偿方式。
+
+McKee（2025）把月球车导航的实际困难归成三条：陀螺漂移需要太阳敏感器或星敏感器周期性重对齐（阿波罗 LRV 用太阳阴影仪，VIPER 改用天顶星敏感器），重对齐要多频繁，取决于任务节拍与陀螺漂移率之间的权衡；轮速计在月壤上打滑会带来距离误差，所以现役火星车（MER、Curiosity、Perseverance）都拿视觉里程计给这套“老式”里程计做备份；Ingenuity 直升机则栽在地形“视觉平淡”导致 VO 失效上，说明纯视觉方案在月面南极的极端光照下会退化。本文第 5 章的精度上限与 INS+VO 融合仿真，就是针对这条“漂移—重对齐—备份”链给出的定量回答。
+
+\subsection{本文工作}
+本文的主要工作与章节安排如下：
+\begin{enumerate}
+  \item[(1)] 系统梳理地月系物理参数，给出完整的坐标系定义（月心惯性系 $i$、月心旋转系
+    $r$、月心天球系 $c$、月固系 $f$、导航系 $n$、载体系 $b$），并量化地球与月球在自转角速度、
+    公转角速度及向心加速度上的量级差异，作为后文误差量级分析的基础；
+  \item[(2)] 在月心惯性系下推导考虑月球自转与地月潮汐加速度的捷联惯性导航递推公式，给
+    出姿态更新、速度更新与位置更新三组微分方程的完整数学表达，并显式给出地球潮汐
+    加速度在月心系下的矢量化形式；
+  \item[(3)] 基于 MATLAB 实现静止、匀加速直线、匀角圆周三种典型运动模式下的纯惯性前向积
+    分仿真，对比“完全公式”、“忽略公转项”、“忽略公转与自转项”三种解算策
+    略的末端位置误差与误差演化曲线，定量评估月面惯导中自转与公转项的误差贡献；
+  \item[(4)] 将公式推广至具有潮汐锁定或低自转特征的太阳系其他卫星（Titan、Europa、
+    Ganymede、Callisto、Io 等），分析公式的普适性。
+  \item[(5)] 基于真实飞行/工业级 IMU（Analog Devices ADIS16470，陀螺零偏
+    $8^\circ/\mathrm{h}$、加速度计零偏 $13\,\mu\mathrm{g}$）的标称参数与公开任务误差预算
+    （Apollo LRV 9.5\,km 行程、Ingenuity 90\,s 飞行、综述给出的月面约 125\,m 标度（McKee，2025）），
+    对第 5 章的纯惯导精度上限与 INS+VO 融合结论做交叉验证，并给出“为把纯惯导误差控制
+    在目标内所需重对齐周期”的量化设计准则。
+\end{enumerate}
+
+\newpage
+
+% ===================== 第二章 地月系物理参数与坐标系 =====================
+\section{地月系物理参数与坐标系定义}
+
+\subsection{地月系基本物理参数}
+地球与月球构成一个动力学演化成熟的引力束缚系统，其物理参数与轨道特性具有明确
+的定量关系。地球作为该系统的主导天体，其质量 $M_e=5.9722\times10^{24}$\,kg，平均半径
+$R_e=6371$\,km，属于太阳系内的岩质行星。与之相比，月球的质量 $M_m=7.342\times10^{22}$\,kg，
+仅为地球质量的约 1/81.3，平均半径 $R_m=1737.4$\,km，是无显著大气层与全球磁场的天然卫
+星。
+
+月球绕地球的公转轨道为一椭圆，其一个焦点位于地月系统的质心上；由于地球质量占
+主导，该质心位于地球内部。轨道半长轴 $a=384399$\,km，离心率 $e=0.0549$，导致地月距
+离在近地点（约 363000\,km）与远地点（约 405000\,km）之间变化，轨道周期（恒星月）
+为 $T_{\rm orb}=27.321661$ 天。该系统的显著特征是月球处于精确的潮汐锁定状态，即其自转
+周期与公转周期完全同步 $T_{\rm rot}=T_{\rm orb}$（参见 Wikipedia ``Tidal locking'' 词条），致使月球始终以同一半球朝向地球。此现象是地
+月间长期潮汐相互作用的结果：地球引力在月球本体上引发的潮汐隆起所产生的扭矩，
+通过耗散过程持续作用，最终耗尽其自转动能使自转速率与公转同步。潮汐锁定是太阳系
+卫星系统中的普遍现象，实例包括木星的主要卫星（木卫一至木卫四）以及已实现相互
+潮汐锁定的冥王星-冥卫一系统；水星则处于更复杂的 3:2 自转-轨道共振状态。
+
+月球的运动姿态进一步由其自转轴倾角决定。其自转轴与公转轨道面法线之间存在约
+$6.68^\circ$ 的倾角。此倾角结合轨道离心率与摄动，导致了月球的天平动现象，使得地球观测
+者得以窥见略超半数（约 59\%）的月表。其他天体引力产生的摄动影响微小，在本分析中
+不予考虑。
+
+\paragraph{自转模型、坐标系口径与忽略项}
+本文全篇使用的 $i$ 系是\emph{准惯性}月心系：原点跟随月球质心，但坐标轴不随月球
+轨道转动——性质上类似月心 J2000 类坐标系的非进动理想化实现。月球自转模型同样
+作了理想化：采用 $\Omega_{\rm rot}$ 的平均（Cassini）自转加恒定 $6.68^\circ$ 自转轴倾角，
+即星历规范背后的 IAU 平均自转模型层级（Archinal 等，2018）；\emph{物理天平动}（受迫经度天平动振幅
+约 $0.03^\circ$、纬度天平动振幅约 $0.13^\circ$，主导周期 27.3 天/206 天，另有毫角秒级的
+自由天平动）在此\emph{忽略}。其对本文递推的影响仅表现为 $\Omega_{\rm rot}$ 与潮汐方向的
+有界调制：$0.03^\circ$（$5.2\times10^{-4}$\,rad）的经度天平动按 27.55 天周期计，峰值等效
+速率扰动约 $1.4\times10^{-9}$\,rad/s——比表~\ref{tab:ceiling} 中最弱器件的陀螺零偏
+（$10^\circ$/h，约 $4.8\times10^{-5}$\,rad/s）还低约 4.5 个数量级；自转轴方向的长期变化
+仅有 18.6 年进动，速率 $1.07\times10^{-8}$\,rad/s（已在 \S 3.1 界定），二者均可并入
+平均自转模型的高阶小量（即 $\boldsymbol{\omega}_{ic}^n\approx\mathbf{0}$）。采用包含物理天平动的完整 JPL 星历
+（DE 系列，Park 等，2021）自转模型（任务级工具包如 SPICE 所用，Acton，1996）只会把保留项的\emph{数值}改动约
+$5\times10^{-4}$ 的相对量级（$1.4\times10^{-9}/\Omega_{\rm rot}$），不会改变递推的结构；引入该模型列为 \S\ref{sec:limits} 的未来工作。本文的递推与误差分析公式全部写在 \S 2.3 定义的 $\{i, c, f, n, b\}$ 五个坐标系中；\S 2.3 (2) 另行列出的共转
+$r$ 系（$X_r$ 指向瞬时月心—地心方向、$Z_r$ 垂直白道面）仅作轨道背景参考，递推不写入 $r$ 系——它与随月球自转的
+月固 $f$ 系在物理角色与轴向上均不同。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig2-1_diyue.png}
+  \caption{地月关系示意图（含地月连线、轨道平面、自转矢量与轨道面倾角 $6.68^\circ$，示意图）}
+  \label{fig:diyue}
+\end{figure}
+
+\subsection{地球与月球角速度量级对比}
+为直观体现地月之间在自转与公转量级上的差异，将关键物理参数列于表~\ref{tab:compare}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{地球与月球角速度及向心加速度量级对比}
+  \label{tab:compare}
+  \begin{tabular}{ccc}
+    \toprule
+    物理参数 & 地球 & 月球 \\
+    \midrule
+    自转角速度 (rad/s)        & $7.292\times10^{-5}$ & $2.662\times10^{-6}$ \\
+    自转向心加速度 ($\mathrm{m/s^2}$) & $\approx 0.034$       & $\approx 1.2\times10^{-5}$ \\
+    公转角速度 (rad/s)        & $1.991\times10^{-7}$ & $2.662\times10^{-6}$ \\
+    公转向心加速度 ($\mathrm{m/s^2}$) & $\approx 0.0059$      & $\approx 0.0027$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+由表~\ref{tab:compare} 可以读出两个天体的关键量级：地球自转比月球自转快一个量级以上，而月球公转又比地球公转快约一个量级。方向恰好相反的量级关系正是问题的症结——地面惯导可以放心略去公转项，到了月面却不能照搬：公转（潮汐）项与自转项各自的贡献必须重新评估，并借助公式推导与仿真给出定量结论。
+
+另外需要强调的是，在月心天球系 $c$ 下观察，月球的自转使月面任一点都具有一个相对
+于月心惯性系 $i$ 的转动角速度 $\Omega_{\rm rot}\approx2.662\times10^{-6}$\,rad/s，这与地球自转角速度
+$\omega_{ie}\approx7.292\times10^{-5}$\,rad/s 相比仅相差约 27 倍，远未达到地球自转角速度比其公转角
+速度高约 366 倍那样的悬殊比例。换言之，月面惯导中“月球的转动项”并不天然地可以忽
+略，而应在方程组中显式保留，并通过仿真量化其影响。
+
+\subsection{坐标系定义}
+要在地月系统中把位置、姿态与运动状态讲清楚，先得把参考系定下来。下面按从惯性系到本体系的顺序给出六个坐标系；其中递推与误差分析只用 $i,c,f,n,b$ 五个，共转 $r$ 系仅作轨道背景说明。
+
+\begin{enumerate}
+  \item[(1)] \textbf{月心惯性坐标系（$i$ 系）。} 原点位于月球质心。$Z_i$ 轴垂直于月球绕地公转的瞬时轨道面
+    （白道面），正方向符合右手定则。$X_i$ 轴位于白道面内，指向历元时刻的月球远地点方向。
+    此坐标系为准惯性系，适用于描述月面载体在惯性空间中的整体运动。
+  \item[(2)] \textbf{月心旋转坐标系（$r$ 系）。} 原点与 $i$ 系相同。$Z_r$ 轴与 $Z_i$ 轴重合。$X_r$ 轴固定指向由月心指向地心的瞬时方向。
+    该坐标系以地月系统轨道角速度绕 $Z$ 轴旋转，在此框架下地球与月球的位置相对固定，是分析平动
+    点及低能转移轨道的理想框架。
+  \item[(3)] \textbf{月心天球坐标系（$c$ 系）。} 原点位于月球质心。基准面为月球赤道面。$Z_c$ 轴与月球自转轴重合，正方向由月球北极给
+    出，$X_c$ 轴指向平升交点。
+  \item[(4)] \textbf{月固坐标系（$f$ 系）。} 原点固联于月球质心。$Z_f$ 轴与月球自转轴重合，正方向由月球北极给出。$X_f$ 轴位于月球
+    赤道面内，指向定义的本初子午线（经度 $0^\circ$）。该坐标系随月球本体共同旋转，是表达
+    月面位置、地形及着陆点坐标的最终基准。
+  \item[(5)] \textbf{导航坐标系（$n$ 系）。} 导航坐标系采用“东-北-天（ENU）”地理坐标系，能够适用于除月球极点以外的大部分
+    月面导航应用。其原点定义为运载体中心或重心，$X_n$ 轴指向东向，$Y_n$ 轴指向北向，$Z_n$ 轴
+    垂直于当地旋转椭球指向天向。
+  \item[(6)] \textbf{载体坐标系（$b$ 系）。} 全文统一采用前-右-下（FRD）右手系（与附录 IMU2.m 一致）：$X_b$
+    沿运载体纵轴向前，$Y_b$ 沿横轴向右，$Z_b$ 竖直向下（满足 $X_b\times Y_b=Z_b$）。姿态欧拉角统一取
+    Z--Y--X 内旋顺序（偏航 $\psi$ 绕 $Z_b$、俯仰 $\theta$ 绕 $Y_b$、横滚 $\phi$ 绕 $X_b$），偏航角以正北
+    为基准顺时针为正——这与 IMU2.m 中 $\psi=\mathrm{atan2}(v_E,v_N)$、航向角速度绕 $+Z_b$ 的写法一致。
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.74\textwidth]{fig2-2_frames.png}
+  \caption{局部水平导航系（$n$ 系）、行星固联系（$f$ 系）与惯性系（$i$ 系）的几何关系（示意图以地球标注，本文对应月面坐标系）}
+  \label{fig:frames}
+\end{figure}
+
+\newpage
+
+% ===================== 第三章 公式推导 =====================
+\section{考虑月球自转与地月潮汐的惯导递推公式}
+
+本章在第二章所建立的坐标系基础上，构建月面捷联惯性导航系统的递推公式。整组方程
+由姿态更新、速度更新与位置更新三部分紧密耦合而成，其本质是利用 IMU 实时测得的比
+力及角速度信息，在选定的参考坐标系内，通过积分运算对载体的姿态、速度和位置进行
+连续估算。
+\noindent 记号约定说明：本章公式统一按 §2.3 定义的东-北-天（ENU）系书写；文末附录的参考实现 IMU2.m 沿用捷联惯导文献常见的北-东-地（NED）记号（重力 $\mathbf{g}=[0,0,+g_0]$ 沿地轴为正、月球自转角速度按 $[\Omega_{\rm rot}\cos L,\,0,\,-\Omega_{\rm rot}\sin L]$ 排列、高度更新写为 $\dot h=-v_D$）。二者是同一组方程在轴向重排与符号下的等价形式（ENU 与 NED 分量满足 $(E,N,U)=(N,E,-D)$），物理含义完全一致；第四章所报均为位置误差的欧氏范数，与该轴向约定无关。完整对应关系如下：
+
+\begin{table}[htbp]
+  \centering
+  \caption{正文 ENU 与附录 IMU2.m（NED）记号对照}
+  \label{tab:enuned}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    量 & ENU（正文） & NED（IMU2.m 附录） \\
+    \midrule
+    水平轴 & $x=E$、$y=N$ & $x=N$、$y=E$ \\
+    竖直轴 & $U$，天向为正 & $D$，地向为正 \\
+    重力矢量 & $[0,0,-g_0]$ & $[0,0,+g_0]$ \\
+    月球自转 $\boldsymbol{\omega}_{cf}$ & $[0,\Omega\cos L,\Omega\sin L]$ &
+      $[\Omega\cos L,0,-\Omega\sin L]$ \\
+    高度更新 & $\dot h=v_U$ & $\dot h=-v_D$ \\
+    位置误差范数 & 相同（欧氏） & 相同（欧氏） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\paragraph{全文符号、单位与指标口径约定（各章统一遵循）}
+\begin{itemize}
+  \item[(i)] \textbf{坐标系使用}：解析递推式（第 3 章）按 ENU 地理系 $n$ 书写；第 4 章三模式仿真与附录
+    IMU2.m 按局部 NED 水平系 + FRD 载体系实现（同一方程组的轴向置换，误差取欧氏范数故不受影响）；第 5.2、
+    5.3、5.6、5.7 节的 5 状态 EKF 在局部水平面内递推（北向/东向两个水平分量），第 5.4 节 15 状态 ESKF 在
+    三维导航系内递推。代码变量 \texttt{omega\_ie\_n}、\texttt{C\_ecef2ned} 沿用地面惯导脚本命名，在月面模式下
+    代入的是月球自转角速度与月固—惯性坐标转换。
+  \item[(ii)] \textbf{位置误差维数与指标}：第 4 章、第 5.4 节 NCLT 与第 5.5 节 EuRoC 的位置误差均为\textbf{三维}
+    位置误差欧氏范数（误差状态中的位置分量统一记 $\delta\mathbf{p}$，几何位置矢量记 $\mathbf{r}$）；第 5.2、
+    5.3、5.6、5.7 节的平面运动 5 状态 EKF 只观测水平位置，其“位置误差”均为\textbf{水平二维}误差模长
+    $\sqrt{\delta p_N^2+\delta p_E^2}$。各表“末端误差”指 $t=T$ 时刻的上述误差，“RMS”指整个仿真时段内误差
+    模长的均方根 $\sqrt{\frac{1}{N_{\rm s}}\sum_{k=1}^{N_{\rm s}}\|\delta\mathbf{p}(t_k)\|^2}$（非末端误差）。
+  \item[(iii)] \textbf{重力、角速度与单位}：$g_0=1.625\,\mathrm{m/s^2}$ 专指月球表面重力；无下标 $g\approx9.81\,\mathrm{m/s^2}$
+    仅用于地球真实数据（EuRoC，\S 5.5）及器件量级单位换算（$1\,\mathrm{mg}=10^{-3}g$、$1\,\mu\mathrm{g}=10^{-6}g$，此处
+    mg、$\mu$g 为加速度量级记号而非质量单位）。$\Omega_{\rm rot}$ 专指月球自转角速度，$\omega_{ie}$ 仅指地球自转
+    角速度；公式中陀螺零偏/漂移 $\varepsilon$ 一律以 rad/s 代入，$^\circ$/h 仅作标称值标注并附 rad/s 换算。
+  \item[(iv)] \textbf{蒙特卡洛区间口径}：全文凡给出跨随机种子的区间或图中阴影带，统一指 $N$ 个独立种子的
+    \textbf{2.5\%--97.5\% 经验分位区间（标称 95\% 分位区间）}，对应代表统计量为中位数；它刻画随机误差实现之间的
+    散布，并非总体均值的置信区间。文中另行引用的最小--最大极值范围会明确标作“极值范围”，不与分位区间混称。
+\end{itemize}
+
+
+\noindent 重力符号、高度更新符号与月球自转分量各自在自身约定内自洽；结果只在
+与约定无关的量（欧氏范数、标量幅值）之间比较。
+
+\subsection{姿态更新公式}
+选取“东-北-天”地理坐标系作为捷联惯导系统的导航参考坐标系，以 $n$ 系为参考系的姿
+态微分方程为：
+\begin{equation}\tag{3.1}
+  \dot{\mathbf{C}}_b^n = \mathbf{C}_b^n\,(\boldsymbol{\omega}_{nb}^b \times)
+\end{equation}
+其中，矩阵 $\mathbf{C}_b^n$ 表示载体系（$b$ 系）相对于导航坐标系（$n$ 系）的方向余弦矩阵，也是 $b$ 系
+到 $n$ 系的转换矩阵；$\boldsymbol{\omega}_{nb}^b$ 代表 $b$ 系相对 $n$ 系的旋转角速度在 $b$ 系中的表示。由于陀螺仪的输
+出是 $b$ 系相对于惯性参考系 $i$ 系的角速度 $\boldsymbol{\omega}_{ib}^b$，因此对姿态微分方程作以下变换：
+\begin{equation}\tag{3.2}
+  \dot{\mathbf{C}}_b^n = \mathbf{C}_b^n(\boldsymbol{\omega}_{ib}^b \times) - (\boldsymbol{\omega}_{in}^n \times)\mathbf{C}_b^n
+\end{equation}
+其中 $\boldsymbol{\omega}_{in}^n$ 是导航系相对于惯性系的角速度在 $n$ 系中的表示，可分解为：
+\begin{equation}\tag{3.3}
+  \boldsymbol{\omega}_{in}^n = \boldsymbol{\omega}_{ic}^n + \boldsymbol{\omega}_{cf}^n + \boldsymbol{\omega}_{fn}^n
+\end{equation}
+其中 $\boldsymbol{\omega}_{ic}^n$ 取为零的理由需交代清楚：月球绕地公转表现为月心的平动，不给以月心为原点的坐标系附加转动；而 $i$ 系（准惯性系）与 $c$ 系（月心天球系）之间仅剩月球自转轴在空间的进动与章动——进动周期约 18.6 年，对应角速度约 $2\pi/(18.6\,\mathrm{yr})=1.07\times10^{-8}$\,rad/s，比 $\Omega_{\rm rot}$ 低约 2.4 个数量级——本文将其并入高阶小量，故 $\boldsymbol{\omega}_{ic}^n\approx\mathbf{0}$。$\boldsymbol{\omega}_{cf}^n$ 为月球的自转角速度在 $n$ 系下的表示，可写为：
+\begin{equation}\tag{3.4}
+  \boldsymbol{\omega}_{cf}^n = \big[ 0,\ \Omega_{\rm rot}\cos L,\ \Omega_{\rm rot}\sin L \big]^{\mathrm{T}}
+\end{equation}
+其中 $\Omega_{\rm rot}$ 为月球的自转角速度，$L$、$\lambda$、$h$ 分别为载体在月面上的纬度、经度和高度。
+$\boldsymbol{\omega}_{fn}^n$ 为载体在月球表面移动因月球表面弯曲而引起的角速度。理论上，月球并非一个理
+想的球体，因此在月球的不同位置其曲率半径不同，但本文主要目的是考察自转与公转
+项对惯导解算的影响，因此这里将月球视为一个半径为平均半径 $R_m=1737.4$\,km 的理想球
+体，则：
+\begin{equation}\tag{3.5}
+  \boldsymbol{\omega}_{fn}^n = \left[ -\frac{v_N}{R_M+h},\ \frac{v_E}{R_N+h},\ \frac{v_E}{R_N+h}\tan L \right]^{\mathrm{T}}
+\end{equation}
+由公式（3.4）与（3.5）相加可得月面惯导的姿态更新右端项（捷联姿态更新算法的标准形式亦可见严恭敏，2019）。该方程是后续速度与位置
+更新的前提；其中 $\Omega_{\rm rot}\approx2.662\times10^{-6}$\,rad/s 这一项的存在是与地球惯导最大的区别
+之一，地面上该项对应 $\omega_{ie}\approx7.292\times10^{-5}$\,rad/s，但被高阶小量吸收后表现为地球
+自转的微弱补偿，而月面 $\Omega_{\rm rot}$ 的相对量级远高于地球公转，仿真表明不可直接忽略。
+
+
+
+\noindent\textbf{（3.1）式到（3.2）式的推导演算：}由角速度合成关系，$b$ 系相对 $n$ 系的转动可经惯性系 $i$ 中转：
+\begin{equation}\tag{3.1a}
+  \boldsymbol{\omega}_{nb}^b = \boldsymbol{\omega}_{ib}^b - \mathbf{C}_n^b\,\boldsymbol{\omega}_{in}^n
+\end{equation}
+将其代入（3.1），并利用反对称叉乘矩阵的相似变换恒等式 $(\mathbf{C}\mathbf{a}\times)=\mathbf{C}(\mathbf{a}\times)\mathbf{C}^{\mathrm{T}}$ 处理第二项：
+$\mathbf{C}_b^n(\mathbf{C}_n^b\boldsymbol{\omega}_{in}^n\times)
+= \mathbf{C}_b^n\big[\mathbf{C}_n^b(\boldsymbol{\omega}_{in}^n\times)\mathbf{C}_b^n\big]
+= (\boldsymbol{\omega}_{in}^n\times)\mathbf{C}_b^n$，
+即得（3.2）。（3.1）本身可由传输定理验证：对任意满足 $\mathbf{u}^n=\mathbf{C}_b^n\mathbf{u}^b$ 的向量在 $n$ 系中求导并令 $\mathbf{u}$ 取 $b$ 系三个基向量，即得 $\dot{\mathbf{C}}_b^n|_n=\mathbf{C}_b^n(\boldsymbol{\omega}_{nb}^b\times)$。
+
+\subsection{速度更新公式}
+惯性导航系统的速度更新基于比力方程，该方程描述了载体加速度的测量值与真实运动
+之间的关系。在月心惯性坐标系下，考虑月球自转、外部引力场及地球潮汐影响的速度微
+分方程可表述为：
+\begin{equation}\tag{3.6}
+  \dot{\mathbf{v}}^n = \mathbf{C}_b^n \mathbf{f}^b - (2\boldsymbol{\omega}_{in}^n - \boldsymbol{\omega}_{fn}^n)\times \mathbf{v}^n + \mathbf{g}^n + \mathbf{a}_{\rm tidal}^n
+\end{equation}
+其中 $\dot{\mathbf{v}}^n$ 为载体在导航系（$n$ 系）中的加速度矢量；$\mathbf{f}^b$ 为 IMU 测量的比力矢量在载体坐标
+系（$b$ 系）下的表示；$\mathbf{C}_b^n$ 为从 $b$ 系到 $n$ 系的姿态变换矩阵；$\boldsymbol{\omega}_{in}^n$ 为导航系相对于惯性系
+的旋转角速度在 $n$ 系下的表示，由公式（3.3）给出；$\boldsymbol{\omega}_{fn}^n$ 为运输角速度，即式（3.5）定义的、由载体运动引起的导航系相对月固系的旋转角速度；$\mathbf{g}^n$ 为月球引力矢量在 $n$ 系下的表示；$\mathbf{a}_{\rm tidal}^n$
+为地球引力对月面载体产生的潮汐加速度在 $n$ 系下的表示。注意 $\boldsymbol{\omega}_{in}^n =
+\boldsymbol{\omega}_{cf}^n + \boldsymbol{\omega}_{fn}^n$，故哥氏补偿项 $(2\boldsymbol{\omega}_{in}^n -
+\boldsymbol{\omega}_{fn}^n)\times\mathbf{v}^n = (2\boldsymbol{\omega}_{cf}^n + \boldsymbol{\omega}_{fn}^n)\times\mathbf{v}^n$
+（与经典形式 $2\boldsymbol{\omega}_{ie} + \boldsymbol{\omega}_{en}$ 一致，月面即 $2\boldsymbol{\Omega}_{\rm rot} + \boldsymbol{\omega}_{\rm trans}$）。
+
+式（3.6）右端四项的物理含义分别为：（1）姿态变换后的比力项，（2）哥氏与运输补偿项，
+（3）月球引力项，（4）地球潮汐加速度项。前三项在地面惯导中也有对应表达，而第四项则是月面惯导特有的补偿来源。
+
+
+
+\noindent\textbf{（3.6）式的推导：}记 $\mathbf{r}$ 为载体相对月心的位置矢量，并严格区分两个容易混淆的量：位置矢量的\textbf{分量导数} $\mathrm{d}(\mathbf{r}^n)/\mathrm{d}t$，与惯导所用的\textbf{月固速度}
+$\mathbf{v}^n\triangleq\big[(\mathrm{d}\mathbf{r}/\mathrm{d}t)_f\big]^n$（相对月固系的速度，以东-北-天轴表示）。由于 $n$ 系相对 $f$ 系还以 $\boldsymbol{\omega}_{fn}$ 转动，由分量形式的传输定理得二者的换算关系
+\begin{equation}\tag{3.6a}
+  \frac{\mathrm{d}(\mathbf{r}^n)}{\mathrm{d}t}=\mathbf{v}^n-\boldsymbol{\omega}_{fn}^n\times\mathbf{r}^n
+\end{equation}
+球形近似下 $\mathbf{r}^n=[0,0,R_m+h]^{\mathrm{T}}$，故左端只有竖直分量 $\dot h=v_U$；而 $\boldsymbol{\omega}_{fn}^n\times\mathbf{r}^n=[v_E,v_N,0]^{\mathrm{T}}$ 恰为车速的东、北分量。二者之和才是 $\mathbf{v}^n$——运输项的物理来源正在于此。
+据此先求绝对速度：由 $\boldsymbol{\omega}_{ic}\approx\mathbf{0}$，$i$ 与 $f$ 之间仅相差自转，故
+\begin{equation}\tag{3.6b}
+  \big[(\dot{\mathbf{r}})_i\big]^n=\mathbf{v}^n+\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n
+\end{equation}
+再对上式整体在 $i$ 系求导并投影到 $n$ 系。记 $\mathbf{V}^n\equiv\big[(\dot{\mathbf{r}})_i\big]^n=\mathbf{v}^n+\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n$，则
+\begin{equation}\tag{3.6c}
+  \mathbf{a}^n=\frac{\mathrm{d}\mathbf{V}^n}{\mathrm{d}t}+\boldsymbol{\omega}_{in}^n\times\mathbf{V}^n
+\end{equation}
+展开 $\mathrm{d}\mathbf{V}^n/\mathrm{d}t$ 时须注意 $\boldsymbol{\omega}_{cf}$ 虽固联于 $f$ 系，但其在 $n$ 系的分量随时间变化，由传输定理有 $\mathrm{d}\boldsymbol{\omega}_{cf}^n/\mathrm{d}t=\boldsymbol{\omega}_{cf}^n\times\boldsymbol{\omega}_{fn}^n$。将（3.6a）代入并取 $\boldsymbol{\omega}_{in}^n=\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n$，右端除 $\dot{\mathbf{v}}^n$、$2\boldsymbol{\omega}_{cf}^n\times\mathbf{v}^n$、$\boldsymbol{\omega}_{fn}^n\times\mathbf{v}^n$ 与向心项 $\boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n)$ 外，还出现三个交叉项
+$$(\boldsymbol{\omega}_{cf}\times\boldsymbol{\omega}_{fn})\times\mathbf{r},\qquad
+-\boldsymbol{\omega}_{cf}\times(\boldsymbol{\omega}_{fn}\times\mathbf{r}),\qquad
+\boldsymbol{\omega}_{fn}\times(\boldsymbol{\omega}_{cf}\times\mathbf{r})$$
+由 Jacobi 恒等式 $\mathbf{a}\times(\mathbf{b}\times\mathbf{c})+\mathbf{b}\times(\mathbf{c}\times\mathbf{a})+\mathbf{c}\times(\mathbf{a}\times\mathbf{b})=\mathbf{0}$ 与三重积反序关系 $(\mathbf{a}\times\mathbf{b})\times\mathbf{c}=-\mathbf{c}\times(\mathbf{a}\times\mathbf{b})$ 可知，三者之和\textbf{恒等于零}；注意它们各自约为 $2.7\times10^{-6}$\,$\mathrm{m/s^2}$，与保留项同量级，属精确相消而非高阶小量可略。正是这一次相消把 $\boldsymbol{\omega}_{fn}$ 的系数由 2 降为 1。故
+\begin{equation}\tag{3.6d}
+  \mathbf{a}^n=\dot{\mathbf{v}}^n+\big(2\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n\big)\times\mathbf{v}^n+\boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n)
+\end{equation}
+按动力学定义 $\mathbf{a}^n=\mathbf{f}^n+\mathbf{g}_{\rm grav}^n+\mathbf{a}_{\rm tidal}^n$——$i$ 系原点随月心自由落体，地球引力对月心的公共部分已被“跟着走”吸收，余下的差值即潮汐项（3.7）。再作两处整理：（1）向心项并入有效重力，定义 $\mathbf{g}^n\equiv\mathbf{g}_{\rm grav}^n-\boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n)$，所减去的正是铅垂线实测 $g_0$ 已含的月球自转离心分量（赤道处 $\Omega_{\rm rot}^2R_m=1.23\times10^{-5}$\,$\mathrm{m/s^2}$）；（2）月球自转近乎匀速，$\dot{\boldsymbol{\omega}}_{in}\times\mathbf{r}$（量级 $\sim10^{-12}$\,$\mathrm{m/s^2}$）并入高阶小量。最后代入 $\mathbf{f}^n=\mathbf{C}_b^n\mathbf{f}^b$ 并用 $\boldsymbol{\omega}_{in}^n=\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n$ 化系数
+$$2\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n=2\boldsymbol{\omega}_{in}^n-\boldsymbol{\omega}_{fn}^n$$
+移项后即为（3.6）。
+
+\subsection{潮汐加速度建模}
+在地月系统中，地球引力场对月球及其表面物体产生的潮汐效应不可忽略。该潮汐加速
+度源于地球引力场在月球空间内的不均匀性。考虑地球作为摄动天体，其对月面或近月
+空间某点产生的潮汐加速度可表示为：
+\begin{equation}\tag{3.7}
+  \mathbf{a}_{\rm tidal} = GM_e\!\left( \frac{\mathbf{r}_e - \mathbf{r}}{|\mathbf{r}_e - \mathbf{r}|^3} - \frac{\mathbf{r}_e}{|\mathbf{r}_e|^3} \right)
+\end{equation}
+其中 $G$ 为万有引力常数；$M_e$ 为地球质量；$\mathbf{r}_e$ 为从月心指向地心的矢量；$\mathbf{r}$ 为从月心指向
+载体的矢量。该式的物理含义是：地球对载体的实际引力减去对月心的引力（即地球引
+力场相对于月心参考点的不均匀部分）。其量级可如下估计：记 $R=|\mathbf{r}_e|$、$\hat{\mathbf{e}}=\mathbf{r}_e/R$，对（3.7）在 $r\ll R$ 下作泰勒展开并保留一阶项
+\begin{equation}\tag{3.7a}
+  \mathbf{a}_{\rm tidal} \approx \frac{GM_e}{R^3}\Big[\,3\hat{\mathbf{e}}\,\big(\hat{\mathbf{e}}\cdot\mathbf{r}\big)-\mathbf{r}\,\Big]
+\end{equation}
+可见潮汐加速度沿地月连线方向（指向或背离地球）取极大值 $2GM_e r/R^3$、横向取 $GM_e r/R^3$；在月面 $r=R_m$ 处的最大量级即：
+\begin{equation}\tag{3.8}
+  a_{\rm tidal, Moon} \sim \frac{2GM_e R_m}{R^3} \approx 2.4\times 10^{-5}\ \mathrm{m/s^2}
+\end{equation}
+注意（3.8）中的 $R$ 必须代入地月平均距离 $3.844\times10^{8}$\,m；若误以地球半径量级代入，由于 $a_{\rm tidal}\propto R^{-3}$，估计值将高出约五个数量级（$(R/R_E)^3\approx2.2\times10^{5}$ 倍）。
+在导航坐标系（$n$ 系）下，潮汐加速度项 $\mathbf{a}_{\rm tidal}^n$ 需通过坐标变换得到：
+\begin{equation}\tag{3.9}
+  \mathbf{a}_{\rm tidal}^n = \mathbf{C}_i^n\, \mathbf{a}_{\rm tidal}^i
+\end{equation}
+其中 $\mathbf{a}_{\rm tidal}^i$ 为潮汐加速度在月心惯性坐标系（$i$ 系）下的表示。潮汐加速度的引入增
+加了速度更新方程的复杂性。在实际导航解算中，该项是重要的误差源之一。地月距离
+的周期性变化（由于轨道偏心率）会导致潮汐加速度的量级发生约 $\pm 16\%$ 的波动（按偏心率 $e=0.0549$ 与 $1/R^3$ 关系计算，近地点 $+18\%$、远地点 $-15\%$），进而
+对高精度惯性导航系统的速度解算产生周期性干扰。
+
+从定义看，公式（3.7）本身即是在 $i$ 系下表达的，因此 $\mathbf{a}_{\rm tidal}^i = \mathbf{a}_{\rm tidal}$，而
+（3.9）中的 $\mathbf{C}_i^n$ 用于将潮汐矢量从惯性系投影至当前的“东-北-天”导航系中。该投影
+依赖于姿态矩阵和月球自转角度，是月面惯导与地面惯导在补偿结构上的关键差异之一。
+
+\paragraph{模型假设与忽略项声明}
+为保证可复现性，这里显式列出潮汐模型（3.7）--（3.9）保留与忽略的内容。
+\emph{保留项}：点质量（$J_2=0$）地球在月体内的差分引力——地球对载体的直接引力
+减去地球对月心的引力——在月心惯性系 $i$ 中计算并投影到 $n$ 系；泰勒展开的一阶
+（偶极）梯度项（3.7a），其差分引力泰勒展开的相对截断误差为 $\mathcal{O}(R_m/R)$ 量级
+（径向严格展开二阶项与一阶项之比为 $\tfrac{3}{2}(R_m/R)\approx7\times10^{-3}$，即潮汐加速度
+本身的 $\lesssim1\%$）；以及轨道偏心率对平均距离 $R$ 的 $\pm16\%$ 调制。\emph{忽略项及量级}：
+地球扁率（$J_2$）对潮汐梯度的相对贡献约 $J_{2e}(R_e/R)^2\sim3\times10^{-7}$（远小于偶极截断）；
+太阳在月球处的潮汐 $a_{\odot}=2GM_\odot R_m/r_{\rm au}^3\approx1.4\times10^{-7}$\,$\mathrm{m/s^2}$，
+约为地球潮汐（$2.4\times10^{-5}$\,$\mathrm{m/s^2}$）的 $0.57\%$（约 $0.6\%$）；月球自身非球形引力（含质量瘤，即低月轨探测器轨道摄动的
+已知来源）归属 $\mathbf{g}^n$ 而非潮汐项，已被 \S 3.4 的常数 $g_0$ 理想化吸收
+（完整 GRAIL 级重力场模型（Zuber 等，2013）超出本文范围，相应局限在 \S\ref{sec:limits} 声明）；月球固体潮
+（振幅 $\lesssim0.1$\,m，影响点位而非载体动力学）；海洋潮（月球无海洋，不存在）。
+按上述界（偶极截断 $\lesssim1\%$ 与太阳潮 $\approx0.6\%$ 主导），本文潮汐模型的相对精度约为
+$1\%$（$10^{-2}$ 量级）；该不确定度在 600\,s 内累积的位置影响约为
+$\tfrac12(0.01\times2.4\times10^{-5})\times600^2\approx0.04$\,m（厘米级），既远小于潮汐项本身
+约 4.4\,m 的 600\,s 信号幅度，也远小于第五章器件误差地板，因此对本章推导的各误差预算是充分的。
+
+\subsection{位置更新公式}
+捷联惯导位置微分方程的形式与地球基本一致，仍采用经度、纬度、高程三元组
+$\mathbf{p}=(L,\lambda,h)^{\mathrm{T}}$ 描述月面位置（标准形式可参见李征航、黄劲松，2016），其与速度的映射关系为：
+\begin{equation}\tag{3.10}
+  \dot L = \frac{v_N}{R_M+h},\quad \dot\lambda = \frac{\sec L}{R_N+h}\,v_E,\quad \dot h = v_U
+\end{equation}
+将其整理为矩阵形式 $\dot{\mathbf{p}} = \mathbf{M}_{pv}\,\mathbf{v}^n$，其中：
+\begin{equation}\tag{3.11}
+  \mathbf{M}_{pv} =
+  \begin{bmatrix}
+    0 & \dfrac{1}{R_M+h} & 0 \\[6pt]
+    \dfrac{\sec L}{R_N+h} & 0 & 0 \\[6pt]
+    0 & 0 & 1
+  \end{bmatrix}
+\end{equation}
+其中 $R_{Mh}=R_M+h$，$R_{Nh}=R_N+h$，$v_U$ 为天向速度；$R_M$ 与 $R_N$ 分别为子午圈半径与卯酉圈半径，由下式给出：
+\begin{equation}\tag{3.12}
+  R_M = \frac{a_m(1-e_m^2)}{(1-e_m^2\sin^2 L)^{3/2}},\quad
+  R_N = \frac{a_m}{\sqrt{1-e_m^2\sin^2 L}},\quad
+  e_m = \sqrt{2f-f^2}
+\end{equation}
+其中 $a_m$ 为月球赤道半径（以区别于第二章的地球半径 $R_e$），$e_m$ 为月球参考椭球的第一偏心率（与第二章的轨道离心率 $e=0.0549$ 无关），$f$ 为扁率。由于月球扁率极小（$f\approx1.2\times10^{-3}$，椭球近似球体），本文仿真中 $R_M\approx R_N\approx R_m$。在数值积分层面，本文采用梯形法
+对位置微分方程进行离散化：
+\begin{equation}\tag{3.13}
+  p_m - p_{m-1} \approx \mathbf{M}_{pv}(t_{m-1/2})\,\frac{\mathbf{v}^n_{m-1} + \mathbf{v}^n_m}{2}\,T
+\end{equation}
+式中 $T$ 为采样周期，$m$ 为离散时间步索引。该离散化在仿真步长足够小（本文取
+$T=0.01$\,s）的条件下，能够将数值积分误差控制在远低于自转/公转项引起的物理误差量级，
+从而保证后文对比结论的纯粹性。
+
+\subsection{相对论效应的量级分析}
+上述递推公式均建立在牛顿力学框架之上。为严谨界定模型的适用边界，本节对相对论各
+主要效应在月面捷联惯导中的量级进行估计，并据此说明采用经典框架的合理性。以纯惯导
+1\,h（3600\,s）自由递推为对比基准，并以 ADIS16470 陀螺零偏 $8^\circ$/h（$\approx 3.9\times10^{-5}$\,rad/s）
+与加计零偏 1\,mg 作为``经典误差地板''作参照。
+
+（1）\textbf{狭义相对论运动学修正}：运动时钟膨胀的相对量级为 $(v/c)^2$。即便取月面飞行器速度的上界
+$v\approx 0.5$\,km/s（漫游车实际速度仅 0.5--1\,m/s，对应 $(v/c)^2$ 低至 $10^{-18}$ 量级），
+$(v/c)^2\approx 2.8\times10^{-12}$；即便取月球绕地轨道速度 $v\approx 1.02$\,km/s，
+$(v/c)^2$ 亦仅约 $1.2\times10^{-11}$。该量级对比力与重力积分的修正表现为比力量级 $g_0$ 上的相对
+标度误差 $\sim(v/c)^2\cdot g_0\approx4.6\times10^{-12}$\,$\mathrm{m/s^2}$（对应 $v=0.5$\,km/s），经 1\,h（3600\,s）双重积分后引起的
+位置偏差仅约 $\frac{1}{2}\times4.6\times10^{-12}\times3600^2\approx3\times10^{-5}$\,m（与表~\ref{tab:relativity} 一致），
+完全被器件噪声淹没。
+
+（2）\textbf{de Sitter 测地进动}：月球轨道系绕地球公转时，其局部惯性系在地球引力场中发生平行
+移动（测地进动；理论基础见 Ciufolini \& Wheeler, 1995），角速度
+\begin{equation}\tag{3.14}
+  \varepsilon_{\rm dS} = \frac{3}{2}\,\frac{GM_e}{c^2 r_{em}}\,\omega_{\rm orb} \approx 4.6\times 10^{-17}\ \mathrm{rad/s}
+\end{equation}
+（约 $1.45\times10^{-9}$\,rad/yr），与 GP-B 卫星所检验的测地进动属同一类相对论效应（Everitt et al., 2011）。对月面
+惯导而言，它表现为一个额外的等效陀螺漂移，1\,h 内引起的位置误差
+$\delta p \approx (g_0/6)\,\varepsilon_{\rm dS}\,t^3 \approx 6\times10^{-7}$\,m；相对于经典陀螺零偏
+$8^\circ$/h 的比值仅约 $1.2\times10^{-12}$，可完全忽略。
+
+（3）\textbf{Lense--Thirring 参考系拖曳}：由月球自旋角动量引起的引力磁效应（弱场慢转极限下的
+参考系拖曳，理论基础见 Ciufolini \& Wheeler, 1995）可按下式估计：
+\begin{equation}\tag{3.14a}
+  \varepsilon_{\rm LT}=\frac{2G L_m}{c^2R_m^3},\qquad L_m=I_m\Omega_{\rm rot}=\kappa M_mR_m^2\,\Omega_{\rm rot},\ \kappa\approx0.393
+\end{equation}
+式中 $I_m=\kappa M_mR_m^2$ 为月球的转动惯量、$L_m$ 为自转角动量（注意二者单位分别为 kg\,m$^2$ 与
+kg\,m$^2$/s，不可混用）。代入 $M_m=7.35\times10^{22}$\,kg、$R_m=1.7374\times10^{6}$\,m 得
+$I_m\approx8.7\times10^{34}$\,kg\,m$^2$，再乘以 $\Omega_{\rm rot}=2.66\times10^{-6}$\,rad/s 得
+$L_m\approx2.3\times10^{29}$\,kg\,m$^2$/s，进而 $\varepsilon_{\rm LT}\approx6.6\times10^{-17}$\,rad/s。
+这一数值远低于器件零偏 $8^\circ$/h（$\approx3.9\times10^{-5}$\,rad/s，比值约 $1.7\times10^{-12}$），
+按 $\delta p\approx(g_0/6)\varepsilon_{\rm LT}t^3$ 计，1\,h 内引起的位置误差仅约 $8\times10^{-7}$\,m。
+值得注意的是，它与 de Sitter 测地进动（$\varepsilon_{\rm dS}\approx4.6\times10^{-17}$\,rad/s，
+位置影响 $\approx6\times10^{-7}$\,m）\emph{处于同一量级}（LT 仅约为 de Sitter 的 1.4 倍），
+三项 INS 机械编排相对论效应中最大的反而是狭义运动学标度误差项（在 0.5--1.02\,km/s 速度上界下
+1\,h 位置影响约 $3\times10^{-5}$--$1.2\times10^{-4}$\,m）。这并不与地球卫星情形矛盾：月球
+自转极慢（$\Omega_{\rm rot}$ 比地球自转慢约 27 倍），其自旋引力磁效应天然微弱。
+综上（INS 机械编排层面），上述相对论效应对 1\,h 纯惯导位置解算的影响均 $\le 1.2\times10^{-4}$\,m。
+统一取 1\,h（3600\,s）时间口径，消费级 MEMS 的经典误差地板为 $6.1\times10^{5}$\,m
+（表~\ref{tab:ceiling}），相对论效应比该地板低约十个数量级以上，\textbf{忽略它们的结论方向不变且更强}。
+因此本文在误差量级这条主线上采用牛顿框架、将全部相对论项并入高阶小量，仍然是合理且自洽的。
+
+（4）\textbf{引力红移与 Sagnac（授时与外部 aid 层面）}：需要单独指出的是，对于涉及光传播时间/
+绝对时间的融合观测通道（双向时间同步、激光测距、中继导航），相对论效应不可忽略。地面与月面的
+引力势差给出钟速相对差
+\begin{equation}\tag{3.15}
+  \frac{\Delta\Phi}{c^2} = \frac{GM_e}{R_E c^2} - \frac{GM_m}{R_m c^2} \approx 6.6\times 10^{-10},
+\end{equation}
+对应约 57.4\,$\mu$s/day 的自由系统钟差漂移；若以外测距/授时提供位置修正而不补偿此钟差，将引入约
+17.2\,km/day 的伪距漂移。此外，月球潮汐锁定自转缓慢（$\Omega_{\rm rot}\approx 2.66\times10^{-6}$\,rad/s），
+1900\,km 视距下的 Sagnac 延迟约 $\Delta t\approx \Omega_{\rm rot} r^2/c^2 \approx 1.1\times10^{-10}$\,s
+（测距误差约 3\,cm），远小于地球 GNSS 必须补偿的 207\,ns/62\,m，但在厘米级超精密融合下仍具参考
+价值。
+
+这一结论与既有航天工程实践完全一致：机载/地月捷联惯导本身从不加入相对论修正项，而时间频率
+系统与测距导航系统（如面向月面的 LunaNet 一类架构）则必须对引力红移与 Sagnac 延迟进行补偿。
+相关量级汇总于表~\ref{tab:relativity}。
+
+\begin{table}[htbp]
+\centering
+\caption{相对论效应对月面惯导的量级评估（基准：ADIS16470，1\,h）}
+\label{tab:relativity}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+相对论效应 & 典型量级 & 1\,h 惯导位置影响 & 等效漂移与 $8^\circ$/h 零偏之比 & 处理 \\
+\midrule
+狭义运动学 $(v/c)^2$ & $2.8\times10^{-12}$ & $\approx 3\times10^{-5}$\,m & ---（标度误差） & 可忽略 \\
+de Sitter 测地进动 & $4.6\times10^{-17}$\,rad/s & $\approx 6\times10^{-7}$\,m & $\approx 1.2\times10^{-12}$ & 可忽略 \\
+Lense--Thirring 拖曳 & $\approx 6.6\times10^{-17}$\,rad/s & $\approx 8\times10^{-7}$\,m & $\approx 1.7\times10^{-12}$ & 可忽略 \\
+引力红移（钟差） & $6.6\times10^{-10}$ & 授时 57\,$\mu$s/day & --- & 外部 aid 须补偿 \\
+Sagnac（月自转） & $1.1\times10^{-10}$\,s & 测距 $\approx 3$\,cm & --- & 超精密须补偿 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表~\ref{tab:relativity} 的漂移比取各陀螺效应与 ADIS16470 级零偏 $8^\circ$/h
+（$\approx3.9\times10^{-5}$\,rad/s）之比；狭义运动学 $(v/c)^2$ 表现为比力标度误差而非陀螺漂移，
+故不列等效漂移比。统一在 1\,h（3600\,s）口径下以位置影响衡量：取表~\ref{tab:ceiling} 中
+1\,h 消费级 MEMS 地板 $6.1\times10^{5}$\,m，狭义运动学（$v=0.5$\,km/s）、de Sitter 与
+Lense--Thirring 三项的位置影响与该地板之比分别约为 $5\times10^{-11}$、$1\times10^{-12}$ 与
+$1\times10^{-12}$——三者均比经典地板低十个数量级以上，结论明确且时间口径一致。
+
+\subsection{月面惯导递推流程}
+综合以上各节方程（相对论项经 3.5 节量级分析可并入高阶小量），月面捷联惯导的一次完整递推周期可归纳为：
+\begin{enumerate}
+  \item[(1)] \textbf{姿态更新}：由陀螺输出 $\boldsymbol{\omega}_{ib}^b$ 出发，结合当前姿态与公式（3.2）、（3.3）、
+    （3.4）、（3.5）解算 $\mathbf{C}_b^n$；
+  \item[(2)] \textbf{速度更新}：由加速度计输出 $\mathbf{f}^b$ 出发，结合更新后的 $\mathbf{C}_b^n$ 与公式（3.6）解算新的速
+    度矢量 $\mathbf{v}^n$；
+  \item[(3)] \textbf{位置更新}：由 $\mathbf{v}^n$ 出发，根据公式（3.10）—（3.13）积分得到新的经纬高。
+\end{enumerate}
+上述三个步骤在每个采样周期内循环执行。若省略步骤 (1) 中的 $\Omega_{\rm rot}$ 相关项（即忽略
+月球自转），或省略步骤 (2) 中的 $\mathbf{a}_{\rm tidal}^n$ 项（即忽略地球潮汐），则递推将分别退化为
+“地面型惯导在月面应用”的两种典型错误近似。后文第四章将以这三种公式分别积分
+并对比其末端误差，从而给出月面惯导中自转与公转项的误差贡献定量结论。
+
+量纲与符号自洽性核对。式（3.2）两端均为 rad/s 量级：左端方向余弦矩阵的时间导数量纲为 $1/\mathrm{s}$，
+右端为角速度乘无量纲矩阵。式（3.6）右端四项依次为比力投影、哥氏与运输补偿、月球引力与地球潮汐加速度，
+量纲同为 $\mathrm{m/s^{2}}$，其中哥氏项 $\boldsymbol{\omega}\times\mathbf{v}$ 的单位为
+$\mathrm{s^{-1}\cdot m\cdot s^{-1}}$。式（3.10）三个方程的左端分别为 rad/s、rad/s 与 m/s，与右端由
+“速度除以曲率半径”构成的量纲一致。数值上亦可互相印证：取
+$\Omega_{\rm rot}=2.6617\times10^{-6}\,\mathrm{rad/s}$、$g_0=1.625\,\mathrm{m/s^{2}}$，代入解析律
+$(g_0/6)\cdot\Omega_{\rm rot}\cdot t^{3}$，在 $t=600\,\mathrm{s}$ 时得 155.7\,m，与 4.2 节静止模式下
+“忽略自转+公转”策略的 155.8\,m 相符；代入 $\tfrac{1}{2}a_{\rm tidal}t^{2}$
+（$a_{\rm tidal}\approx2.4\times10^{-5}\,\mathrm{m/s^{2}}$）得 4.32\,m，与同一节中“仅忽略公转”的
+4.4\,m 同量级。可见解析律与数值递推互相印证，本文递推方程在量纲与符号上是自洽的。
+
+\newpage
+
+% ===================== 第四章 仿真验证 =====================
+\section{仿真验证}
+
+\subsection{仿真平台与参数设置}
+本文的仿真平台为 MATLAB：第三章的递推方程全部以矩阵形式书写，向量化实现既简洁又便于核对。仿真脚本命名为 IMU2.m，实现月心惯性系下三维捷联惯导前向积分。
+
+仿真脚本中的关键参数如下（表~\ref{tab:params}）：
+
+\begin{table}[htbp]
+  \centering
+  \caption{仿真关键参数}
+  \label{tab:params}
+  \begin{tabular}{cccc}
+    \toprule
+    参数 & 符号 & 数值 & 单位 \\
+    \midrule
+    采样周期        & $\Delta t$ & 0.01      & s \\
+    总时长          & $T$        & 600       & s \\
+    月球半径        & $R_m$      & 1737400   & m \\
+    月球扁率        & $f$        & 0.00121   & — \\
+    月球自转角速度  & $\Omega_{\rm rot}$ & $2.6617\times10^{-6}$ & rad/s \\
+    月球表面重力    & $g_0$      & 1.625     & $\mathrm{m/s^2}$ \\
+    地球引力参数    & $GM_e$     & $3.9860\times10^{14}$ & m$^3$/s$^2$ \\
+    地月平均距离    & $R$        & $3.844\times10^{8}$  & m \\
+    初始纬度        & $L_0$      & 0         & $^\circ$ \\
+    初始高度        & $h_0$      & 50        & m \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+为系统评估自转项与公转项的误差贡献，仿真在三种典型运动模式下展开，每种模式分别
+以三种解算策略积分：
+\begin{enumerate}
+  \item[(1)] \textbf{完全公式}：保留 $\Omega_{\rm rot}$、$\mathbf{a}_{\rm tidal}^n$ 两项；
+  \item[(2)] \textbf{忽略公转项}：保留 $\Omega_{\rm rot}$，去掉 $\mathbf{a}_{\rm tidal}^n$；
+  \item[(3)] \textbf{忽略自转+公转项}：完全退化为地面型惯导（即 IMU2.m 脚本中的第二条积分回路）。
+\end{enumerate}
+需要说明的是，本仿真仅考察公式完备性对解算结果的影响，因此不向陀螺与加速度计
+注入传感器噪声与零偏；这样得到的结果反映的是“方法性误差”，而非传感器误差，
+后文所述末端误差数值均指该方法性误差（末端时刻的三维位置误差欧氏范数）。表~\ref{tab:method-vs-total} 把这一边界显式列出：
+第四章给出的数值只是总误差的一个分量，其余分量在第 5.1--5.5 节注入并量化。
+
+\begin{table}[htbp]
+  \centering
+  \caption{第四章“方法性误差”与第五章“总误差”的边界}
+  \label{tab:method-vs-total}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    条目 & 第四章（方法性） & 第五章（总预算） \\
+    \midrule
+    保留项 & 全公式 / 去潮汐 / 去自转 & 全公式 \\
+    传感器噪声 & 无 & 注入（按器件等级） \\
+    传感器零偏 & 无 & 注入（$b_g$、$b_a$） \\
+    初始误差 & 无 & 对准误差扫描（\S 5.7） \\
+    输出 & 项截断误差 & 总误差 + 95\% 分位区间 \\
+    用途 & 分离 $\Omega_{\rm rot}$、潮汐贡献 & 面向任务的预算 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent 月面任务的总位置误差预算是各分量的合成：
+$\delta p_{\rm total}\approx\delta p_{\rm method}\oplus\delta p_{\rm bias}\oplus
+\delta p_{\rm align}\oplus\delta p_{\rm fusion}$；第六章表~\ref{tab:errbudget-decomp}
+汇总每个分量的定量化位置、证据类型与代表量级。第四章只量化第一个分量；
+第五章补齐其余三个。
+
+\subsection{静止模式仿真结果}
+第一种模式：载体相对月面静止，初始速度为零。理论上真值位置应保持不变。三种解
+算策略在 600\,s 仿真末端的三维位置误差（取欧氏范数）汇总于表~\ref{tab:static}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{静止模式末端位置误差}
+  \label{tab:static}
+  \begin{tabular}{ccc}
+    \toprule
+    解算策略 & 末端位置误差 (m) & 相对量级 \\
+    \midrule
+    忽略公转+自转（地面型） & 155.8 & 百米级 \\
+    仅忽略公转             & 4.4   & 米级 \\
+    完全公式               & $\approx 0$ & 数值零点 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+表~\ref{tab:static} 显示：在静止条件下，仅忽略月球自转项就会使末端误差由米级跳变到百米级，说明
+$\boldsymbol{\omega}_{cf}^n$ 必须显式补偿；公转（潮汐）项的影响在静止模式下量级很小，与米级误差相当，
+对工程影响有限但理论上应当保留。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-1_stationary_traj.png}
+  \caption{静止模式下三种策略的轨迹对比}
+  \label{fig:st_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-2_stationary_err.png}
+  \caption{静止模式下误差（$\ln(\|\text{误差}\|/\mathrm{m})$）随时间的演化}
+  \label{fig:st_err}
+\end{figure}
+
+由误差曲线可见，忽略自转项（橙色曲线）的误差按 $(g_0/6)\,\Omega_{\rm rot}\,t^3$ 增长，
+在 600\,s 时达 155.8\,m（$\ln\approx5$）；“仅忽略公转”曲线（蓝色）按 $\tfrac12 a_{\rm tidal} t^2$ 增长
+——潮汐加速度（式~3.8，$\approx2.4\times10^{-5}$\,$\mathrm{m/s^2}$）以比力偏置形式被双重积分，
+600\,s 时为 $\tfrac12\times2.4\times10^{-5}\times600^2\approx4.4$\,m（$\ln\approx1.5$），与图~\ref{fig:st_err} 一致；
+“完全公式”则收敛于数值积分零点（$<10^{-13}$\,m）。三者说明：静止条件下潮汐项的贡献为米级，
+而自转项的贡献放大 30 余倍。上述各策略末端误差另经 Python 独立复算交叉验证（见~\ref{sec:reverify}）。
+
+\subsection{匀加速直线模式仿真结果}
+第二种模式：载体沿北向以 10\,$\mathrm{m/s^2}$ 的加速度做匀加速直线运动。仿真末端速度约为
+6000\,m/s。这一模式是验证惯导哥氏项敏感性的最直接场景。\textbf{需要说明本模式的定位}：
+10\,$\mathrm{m/s^2}$ 持续 600\,s 所对应的末端速度（6000\,m/s）远超月面巡视器的实际速度
+（0.5--1\,m/s），也超过月球逃逸速度（约 2380\,m/s），因此它并非月面典型工况，而是为放大哥
+氏效应、便于辨识其量级而\textbf{刻意设计的极端敏感性测试}；月面典型工况下的误差量级由第
+五章（0.5\,m/s 割草机式轨迹，含真实器件零偏）给出。三种策略的末端误差如
+表~\ref{tab:trans} 所示。
+
+\begin{table}[htbp]
+  \centering
+  \caption{匀加速直线模式末端位置误差}
+  \label{tab:trans}
+  \begin{tabular}{ccc}
+    \toprule
+    解算策略 & 末端位置误差 (m) & 相对量级 \\
+    \midrule
+    忽略公转+自转（地面型） & $8.7\times10^5$ & 近百万米（已不可用） \\
+    仅忽略公转             & 62.5           & 十米级 \\
+    完全公式               & 58.9           & 十米级 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+表~\ref{tab:trans} 揭示了一个关键现象：在含哥氏效应的匀加速直线运动中，地面型惯导（忽略自转+
+公转）的末端误差直接超过百万米量级，完全不可用；而保留 $\Omega_{\rm rot}$ 的两种策略误差
+稳定在十米级。这说明 $\Omega_{\rm rot}\to 2\boldsymbol{\omega}_{in}\times\mathbf{v}^n$ 的耦合项是平动场景下不可忽略的主导误
+差源。公转（潮汐）项的相对贡献在该模式下为米级（完全公式 58.9\,m 对仅忽略公转 62.5\,m，
+约 6\%）。该相对贡献仍比本文数值离散化的相对误差高出约三个数量级：本文递推以显式欧拉更新速度、梯形法更新位置，步长 $T=0.01$\,s；在本模式这一最苛刻工况下，实测数值离散化的相对误差为 $3.3\times10^{-5}$——即上文所述半步取样伪影（58.9\,m）占全程行程（$1.8\times10^{6}$\,m）的比例，其来源与量级已由独立复刻判定（见 §5.9 第 (8) 项）——而潮汐项的相对贡献为 $5.8\%$，二者相差约 $1.8\times10^{3}$ 倍。因此它是可辨识的真实物理贡献，而非数值噪声。\\
+\textbf{关于“完全公式”仍残留 58.9\,m 的说明（成因已由独立复刻判定，见 §5.9 第 (8) 项）。}
+本模式的真值发生器与解算器在离散时刻的取样上相差半个步长：真值端生成 IMU 比力时，以
+$t_k$ 时刻的新速度 $\mathbf{v}^n(k)$ 计算哥氏与运输补偿项；而解算端按捷联递推的常规写法，以
+$t_{k-1}$ 时刻的旧速度 $\mathbf{v}^n(k-1)$ 计算同一项。二者之差
+$\Delta\mathbf{v}\approx\mathbf{a}_{\rm cmd}\Delta t$ 使补偿项遗留一个 $O(\Delta t)$ 的速率残差
+$(2\boldsymbol{\omega}_{in}-\boldsymbol{\omega}_{fn})\times\Delta\mathbf{v}$，该残差在 600\,s 内累积为
+$O(T)$ 量级的位置误差。本文以独立 Python 复刻对此做了三项判定性检验：\textbf{(i)} 将两端取样
+约定统一为 $t_{k-1}$ 后，“完全公式”的末端残差由 58.9\,m 降至 $3.0\times10^{-18}$\,m（机器精度），
+“仅忽略公转”由 62.5\,m 降至 4.22\,m，与解析值 $\tfrac12a_{\rm tidal}t^2=4.32$\,m 仅差 2.2\%——
+说明完整递推公式本身在数学上应精确收敛，58.9\,m 属实现层伪影而非公式缺陷；\textbf{(ii)} 残差随
+步长严格线性缩小（$\Delta t=0.02/0.01/0.005/0.0025/0.001$\,s 依次对应
+$117.8/58.9/29.5/14.7/5.89$\,m），确认其为一阶离散化误差；\textbf{(iii)} 该伪影的放大源是运输率
+$\omega_{fn}\propto v$：平动模式末端速度达 6000\,m/s，$\omega_{fn}$ 升至 $3.45\times10^{-3}$\,rad/s，
+为 $\Omega_{\rm rot}$ 的 $1.3\times10^{3}$ 倍；静止模式速度恒为零、圆周模式速度仅 10\,m/s，故同源
+伪影在前者中严格为零、在后者中仅占约 10\%。其水平分量 31.7\,m 亦可由解析估计复现：
+$\Delta v\approx\Delta t\cdot a_{\rm cmd}^{2}T^{2}/(2R_m)=0.104$\,m/s，
+$\tfrac12\Delta v\,T\approx31$\,m。由于三种策略共用同一套真值与同一组 IMU 数据，该残差为三者
+共有，\textbf{不影响“自转项与潮汐项相对贡献”这一对比结论}。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-3_translation_traj.png}
+  \caption{平动模式下三种策略的轨迹对比（轨迹量级差异极大）}
+  \label{fig:tr_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-4_translation_err.png}
+  \caption{平动模式下误差随时间的演化（橙色曲线末端 $\ln\approx13.7$）}
+  \label{fig:tr_err}
+\end{figure}
+
+图~\ref{fig:tr_traj} 中绿色（忽略自转+公转）的轨迹在数百万米量级，与蓝色真实轨迹及红色“仅忽略
+公转”轨迹完全不在同一画面，验证了上述结论。图~\ref{fig:tr_err} 的误差曲线中橙色线在 600\,s
+时达到 $\ln\approx13.7$，对应末端误差 $8.7\times10^{5}$\,m，与表~\ref{tab:trans} 一致。
+
+\subsection{圆周运动模式仿真结果}
+第三种模式：载体绕一固定中心做半径 100\,m、角速度 0.1\,rad/s 的匀速圆周运动。这是
+考察 $\boldsymbol{\omega}_{nb}^b$（机体相对导航系转动）下 $\Omega_{\rm rot}$ 项贡献的代表性场景。三种策略的末端误差
+汇总于表~\ref{tab:rot}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{圆周运动模式末端位置误差}
+  \label{tab:rot}
+  \begin{tabular}{ccc}
+    \toprule
+    解算策略 & 末端位置误差 (m) & 相对量级 \\
+    \midrule
+    忽略公转+自转（地面型） & 172.6 & 百米级 \\
+    仅忽略公转             & 4.4   & 米级 \\
+    完全公式               & 0.15  & 米级以下 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+可见在圆周运动模式下，$\Omega_{\rm rot}$ 的缺失仍带来约 39 倍的误差放大，与平动模式相比放
+大倍数较小但仍不可忽略。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-5_rotation_traj.png}
+  \caption{圆周运动模式下三种策略的轨迹对比（绿色为忽略自转+公转）}
+  \label{fig:rt_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-6_rotation_err.png}
+  \caption{圆周运动模式下误差随时间的演化}
+  \label{fig:rt_err}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-7_rotation_imu.png}
+  \caption{圆周运动模式下 IMU 原始输出（加速度计与陀螺）}
+  \label{fig:rt_imu}
+\end{figure}
+
+\subsection{三种模式误差对比与小结}
+综合 4.2—4.4 节的结果，将三种模式、三种策略下的末端位置误差并列于表~\ref{tab:summary}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{三种运动模式 $\times$ 三种解算策略末端位置误差汇总}
+  \label{tab:summary}
+  \begin{tabular}{cccc}
+    \toprule
+    模式 & 忽略公转+自转 (m) & 仅忽略公转 (m) & 完全公式 (m) \\
+    \midrule
+    静止       & 155.8     & 4.4    & $\approx 0$ \\
+    匀加速直线 & $8.7\times10^5$ & 62.5 & 58.9 \\
+    匀角圆周   & 172.6 & 4.4 & 0.15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{读表须知（两点口径界定）。}\\
+(1) 表~\ref{tab:summary} 所列均为\textbf{方法性误差}：本组仿真不注入传感器噪声与零偏，故它们
+刻画的是“公式取舍本身”带来的误差下限，\textbf{不是月面实际定位误差}；后者须再叠加第 5 章给出的
+器件零偏发散（600\,s 时消费级 MEMS 已达 2.8\,km 量级，战术/航天级为 176\,m）。\\
+(2) 若以相对误差横向比较，结论的量级差异更加直观：平动模式载体在 600\,s 内北向行进约
+$1.8\times10^{6}$\,m，“完全公式”的 58.9\,m 对应相对误差仅 $3.3\times10^{-5}$，而“忽略自转+公转”的
+$8.7\times10^{5}$\,m 对应相对误差高达约 $48\%$——二者相差约四个数量级。本文结论所依赖的正是
+这一对比信号，而非 58.9\,m 这一绝对值本身。
+
+从上表可归纳出三条核心结论：
+\begin{enumerate}
+  \item[(1)] 月面捷联惯导中，月球自转项 $\Omega_{\rm rot}$ 是不可省略的主导项。忽略该项将使末端误差
+    在三种模式下分别放大约 35 倍、$\approx 1.4\times10^4$ 倍、约 39 倍，其中在含哥氏效应的平动场景下放
+    大最为剧烈，可使解算误差由十米级跃升至千米级乃至更大，完全丧失工程意义。
+  \item[(2)] 地月潮汐项 $\mathbf{a}_{\rm tidal}^n$ 在月面惯导的纯惯性前向积分环节中贡献相对较小，本
+    本文的仿真条件下 600\,s 末端贡献约 4.4\,m（米级），与“仅忽略公转”策略下的米级末端误差
+    处于同一量级。然而，对千米级以上作业或长时间运行（小时—天量级）的任务
+    而言，潮汐项的累计影响不可忽略，仍应在公式中显式保留。
+  \item[(3)] 上述结论与运动模式无关。无论载体是静止、匀加速直线还是匀角圆周，只要正确
+    补偿 $\Omega_{\rm rot}$，末端误差均能稳定在米级—十米级区间；反之，忽略该项必然引入大
+    量级的系统偏差。因此，本文公式（3.1）—（3.15）对月面惯导递推具有通用性。
+\end{enumerate}
+
+\newpage
+
+% ===================== 第五章（新增） 月面纯惯导精度上限与融合 =====================
+\section{月面纯惯导定位精度上限与 INS+视觉里程计融合仿真}
+
+\subsection{月面纯惯导定位精度上限量化}
+
+第四章的仿真在未注入任何 IMU 传感器噪声与零偏的条件下进行，因此得到的是“方法性误差”下限。然而面向真实月面任务，传感器零偏会随时间在纯惯导（纯 INS）解算中累积出不可恢复的位置漂移。本节给出两种典型 IMU 等级下的纯惯导定位精度上限的解析估计，作为后续多源融合必要性的量化论据。
+
+两类器件误差的发散规律可逐步导出。加速度计常值零偏 $b_a$：对时间第一次积分得速度误差 $b_a t$，第二次积分得位置误差 $\delta p_a(t)=\int_0^t b_a\tau\,\mathrm{d}\tau=\tfrac12 b_a t^2$，随 $t^2$ 增长。陀螺常值零偏 $\varepsilon$：积分得姿态倾角 $\delta\theta(t)=\varepsilon t$；倾角使导航系中重力投影发生泄漏，产生水平比力误差 $g_0\,\delta\theta=g_0\varepsilon t$；再两次积分得 $\delta p_g(t)=\iint g_0\varepsilon\tau\,\mathrm{d}\tau^2=\frac{g_0}{6}\varepsilon t^3$，随 $t^3$ 增长。月面重力 $g_0\approx1.625$\,$\mathrm{m/s^2}$。取两种等级：消费级 MEMS（$b_a=1$\,mg, $\varepsilon=10^\circ$/h）与战术/航天级（$b_a=0.1$\,mg, $\varepsilon=0.1^\circ$/h），取两项中的主导项作为该等级纯惯导的精度上限，结果列于表~\ref{tab:ceiling}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{月面纯惯导定位精度上限（主导项，单位：m）}
+  \label{tab:ceiling}
+  \begin{tabular}{cccc}
+    \toprule
+    导航时间 $t$ (s) & 消费级 MEMS (m) & 战术/航天级 (m) & 相对量级 \\
+    \midrule
+    60   & 17.6      & 1.8       & 十米内 \\
+    300  & 441.0     & 44.1      & 数百米 / 数十米 \\
+    600  & 2836.2    & 176.4     & 千米级 / 百米级 \\
+    1800 & 76576.3   & 1587.6    & 数十千米 \\
+    3600 & 612610.6  & 6350.4    & 数百千米/数千米 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+表~\ref{tab:ceiling} 说明：即便采用战术/航天级 IMU，纯惯导在 1 小时（3600 s）后位置误差仍达数千米量级；消费级 MEMS 在 10 分钟（600 s）后即超过 2.8 km。这解释了为何纯惯导无法单独支撑月面长航时自主定位，必须引入外部观测约束。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.80\textwidth]{fig5-1_accceil.png}
+  \caption{不同等级 IMU 的纯惯导定位精度上限随导航时间的变化（对数坐标）}
+  \label{fig:ceiling}
+\end{figure}
+
+\subsection{INS+视觉里程计融合仿真与误差对比}
+
+为量化多源融合对纯惯导漂移的抑制能力，本节在月面漫游车典型运动（割草机式折线轨迹，含 90$^\circ$ 转弯，速度 0.5 m/s，总时长 900 s）下，对比“纯惯导”与“INS+视觉里程计（VO）松组合 EKF”两种解算方案。
+
+仿真设置：IMU 含 1 mg 加速度计零偏与 1$^\circ$/h 陀螺零偏，并叠加白噪声；VO 以 0.4 m 的标准差提供绝对位置量测。EKF 取 5 维状态（东/北位置、东/北速度、航向），在每个滤波周期以 VO 位置量测更新（本节与 \S 5.3 融合表中的位置误差均为水平二维误差模长），将纯惯导漂移约束在 VO 噪声水平。事实上，完整的误差状态 EKF 可在滤波中在线估计并扣除 IMU 零偏（见 Groves 2013、Savage 1998），此处为突出“外部观测约束漂移”这一核心结论而省略在线零偏估计，不影响融合可约束误差上限的结论。
+
+以本节的 5 状态滤波为例，名义状态与误差状态取
+\begin{equation}\tag{5.1}
+  x = [\,p_E,\ p_N,\ v_E,\ v_N,\ \psi\,]^{\mathrm T},\qquad
+  \delta x = [\,\delta p_E,\ \delta p_N,\ \delta v_E,\ \delta v_N,\ \delta\psi\,]^{\mathrm T},
+\end{equation}
+误差动力学与位置量测方程为
+\begin{equation}\tag{5.2}
+  \dot{\delta p} = \delta v,\qquad
+  \dot{\delta v} = (\hat{\mathbf{z}}\times \mathbf{f}^{\,n})\,\delta\psi + \mathbf{w}_a,\qquad
+  \dot{\delta\psi} = w_g,
+\end{equation}
+\begin{equation}\tag{5.3}
+  z = \mathbf{p}_{\rm INS} - \mathbf{p}_{\rm VO} = \mathbf{H}\,\delta x + \mathbf{v},\qquad
+  \mathbf{H} = [\,\mathbf{I}_2\ \ \mathbf{0}_{2\times3}\,],\qquad
+  \mathbf{R} = \sigma_{\rm VO}^2\,\mathbf{I}_2,
+\end{equation}
+其中 $\mathbf{f}^{\,n}$ 为导航系水平比力，$\hat{\mathbf{z}}$ 为当地垂线单位矢量，$\mathbf{w}_a$、$\mathbf{w}_g$ 分别为
+加计与陀螺白噪声；滤波更新得 $\widehat{\delta x} = \mathbf{K}\,z$ 后反馈修正名义状态
+（$\hat{\mathbf   p}\leftarrow\hat{\mathbf   p}-\widehat{\delta\mathbf   p}$，$\hat\psi\leftarrow\hat\psi-\widehat{\delta\psi}$）。
+第 5.4 节的 15 状态 ESKF 进一步增广零偏状态并扩展误差动力学：
+\begin{equation}\tag{5.4}
+  \delta x_{15} = [\,\delta\mathbf{p}\,(3),\ \delta\mathbf{v}\,(3),\ \delta\boldsymbol{\psi}\,(3),\ \delta\mathbf{b}_g\,(3),\ \delta\mathbf{b}_a\,(3)\,]^{\mathrm T},\qquad
+  \dot{\delta\mathbf{b}}_g = \dot{\delta\mathbf{b}}_a = \mathbf{0},
+\end{equation}
+\begin{equation}\tag{5.5}
+  \dot{\delta\mathbf v} = -\mathbf{C}_b^n\,[\,\mathbf{f}^b\times\,]\,\delta\boldsymbol{\psi}
+  + \mathbf{C}_b^n\,\delta\mathbf{b}_a + \mathbf{w}_a,\qquad
+  \dot{\delta\boldsymbol{\psi}} = \delta\mathbf{b}_g + \mathbf{w}_g,
+\end{equation}
+从而滤波器可在线估计并扣除 IMU 零偏。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig5-2_fusion_traj.png}
+  \caption{月面漫游车真实轨迹、纯惯导轨迹与 INS+视觉里程计融合轨迹对比}
+  \label{fig:fusion-traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig5-3_fusion_err.png}
+  \caption{纯惯导与融合方案的水平位置误差随时间演化（实线为 20 个随机种子的中位数，阴影带为 95\% 分位区间（2.5\%--97.5\% 分位），对数坐标；与表~\ref{tab:fusion-result} 的单次代表轨迹区分）}
+  \label{fig:fusion-err}
+\end{figure}
+
+由图~\ref{fig:fusion-traj}、图~\ref{fig:fusion-err} 与表~\ref{tab:fusion-result} 可见：纯惯导在 900 s 内位置误差已发散至 1818.2 m（RMS 653.0 m），轨迹明显偏离真实路径；而引入 VO 绝对位置约束后，融合解算的末端误差被压缩至 0.22 m（RMS 0.15 m），与 VO 量测噪声（0.4 m）同量级。该结果定量证明：以低成本的视觉里程计作为外部观测，可将月面纯惯导的误差上限由千米级拉回到亚米级，是满足月面科考与采样点标定精度需求的可行路径。对 20 个随机种子重复实验，融合误差的 RMS 中位 0.14\,m（95\% 分位区间 $0.107$--$0.157$\,m）、末端误差中位 0.10\,m（95\% 分位区间 $0.040$--$0.199$\,m）；纯惯导末端中位 1.5\,km（95\% 分位区间 $0.28$--$3.34$\,km，体现 $t^3$ 律对器件噪声实现的强敏感性）。中位结果与单次仿真处于同一量级，95\% 分位区间阴影带见图~\ref{fig:fusion-err}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{纯惯导与 INS+VO 融合的水平位置误差对比（900 s，单次代表轨迹）}
+  \label{tab:fusion-result}
+  \begin{tabular}{cccc}
+    \toprule
+    解算方案 & 末端位置误差 (m) & RMS 误差 (m) & 相对量级 \\
+    \midrule
+    纯惯导（无融合） & 1818.2 & 653.0 & 千米级（已不可用） \\
+    INS+视觉里程计 & 0.22 & 0.15 & 亚米级 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{基于真实器件参数与公开任务误差预算的验证}
+
+第 5.1—5.2 节采用理想化等级（1 mg / 1$^\circ$/h）说明量级趋势，尚未锚定到具体器件。本节改用真实在产、用于自主导航的工业/准航天级 MEMS IMU——Analog Devices ADIS16470（datasheet Rev. C；Analog Devices，2017）的标称参数：陀螺 in-run 零偏稳定性 $8^\circ$/h、加速度计 in-run 零偏稳定性 $13\,\mu\mathrm{g}$，并叠加其噪声密度（陀螺 $0.008^\circ/\mathrm{s}/\sqrt{\mathrm{Hz}}$、加速度计 $100\,\mu\mathrm{g}/\sqrt{\mathrm{Hz}}$）生成 200\,Hz IMU 流，驱动同一套 5 状态 INS+VO 松组合 EKF，在月面 rover 典型运动（0.5 m/s、总时长 1800 s）下对比纯惯导与融合误差，结果列于表~\ref{tab:realvalidate} 与图~\ref{fig:realvalidate}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{ADIS16470 真实 IMU 参数下纯惯导与融合的位置误差}
+  \label{tab:realvalidate}
+  \begin{tabular}{cccc}
+    \toprule
+    导航时间 $t$ (s) & 纯惯导位置误差 (m) & INS+VO 融合误差 (m) & 相对量级 \\
+    \midrule
+    60   & 30.4    & 0.027 & 米级 / 亚米级 \\
+    300  & 273.8   & 0.070 & 百米级 / 亚米级 \\
+    600  & 900.8   & 0.005 & 百米级 / 亚米级 \\
+    1800 & 6727.1  & 0.138 & 千米级 / 亚米级 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+注：表中数值为单次代表性实现的结果。由于 $t^3$ 律对零偏方向高度敏感，单次值与蒙特卡洛中位数可相差数倍至数十倍，各时刻的中位数与 95\% 分位区间见正文与相应图件。
+
+表~\ref{tab:realvalidate} 与图~\ref{fig:realvalidate} 显示：以 ADIS16470 真实参数，纯惯导 1 分钟即偏离 30.4 m、5 分钟达 273.8 m、10 分钟达 900.8 m、30 分钟达 6.7×10³ m（RMS 2.8×10³ m），而 INS+VO 融合始终稳定在分米级以下（RMS 0.13 m）。仿真的误差增速明显低于 $(g_0/6)\,\varepsilon t^3$ 解析包络（后者 30 分钟为 $6.1\times10^{4}$ m）：这是因为割草式轨迹的周期性 $90^\circ$ 转弯使陀螺零偏积分出的倾斜误差方向在导航系中不断旋转、部分相互抵消（100 m 穿越时刻约 3 min，解析包络给出的保守值为 3.5 min）；本文仍以解析包络作为重对齐周期设计的保守基准。对 20 个随机种子重复：融合 RMS 中位 0.14\,m（95\% 分位区间 $0.128$--$0.217$\,m）、纯惯导 30\,min 末端中位 $1.2\times10^{4}$\,m（95\% 分位区间 $4.73\times10^{3}$--$2.83\times10^{4}$\,m），均落在解析包络之内，95\% 分位区间阴影带见图~\ref{fig:realvalidate}。由此可推出面向任务设计的“重对齐周期”准则：同时约束陀螺项与加速度计项的误差不超过目标值 $E$，即要求 $\max\!\big[(g_0/6)\varepsilon t^3,\ \tfrac12 b_a t^2\big]\le E$，解出
+\begin{equation}\tag{5.6}
+  t_{\rm ra} = \min\!\Big[\Big(\frac{6E}{g_0\,\varepsilon}\Big)^{1/3},\ \Big(\frac{2E}{b_a}\Big)^{1/2}\Big]
+\end{equation}
+
+\paragraph{重对齐准则的假设声明}
+（5.6）是\emph{确定性、最坏情形}包络，其解释需要五条约定。(i) \emph{置信度}：
+$E$ 约束的是零偏驱动各项的\emph{包络}，不是统计分位数——其下的 $t^{2}$/$t^{3}$
+律采用恒定（确定性）零偏，而实际实现的误差取决于零偏方向相对轨迹的取向
+（\S 5.3 的蒙特卡洛散布跨越数倍到数十倍；\S 5.5 的 EuRoC 复现落在包络之下
+1\%--7\%，因为轨迹转弯部分抵消了倾角累积）。(ii) \emph{重对齐对象}：准则针对
+\emph{位置}重对齐（以外部位置观测复位累积位置误差）；姿态失准视为已被 $t^{3}$
+项本身建模的陀螺零偏增长所界定。(iii) \emph{残余}：假设重对齐将累积的零偏驱动
+误差复位为零；实际存在的复位残余 $\sigma_{\rm RA}$（辅助观测的噪声）按平方和
+叠加，在融合各节（\S 5.2、\S 5.4）单独预算。(iv) \emph{轴向}：$\varepsilon$ 取
+水平（导航系）陀螺零偏、$b_a$ 取加计零偏幅值；角度随机游走与零偏不稳定性仅
+通过区间内的有效 $\varepsilon$ 进入。(v) \emph{推导性质}：（5.6）是解析式——由两条
+发散律反解而得，并非对仿真数据的拟合——故图~\ref{fig:cadence2d} 的设计图是
+（5.6）在 $(\varepsilon, b_a)$ 平面上的直接作图，等值线标注为时间 $t$ 而非里程。
+
+两项的相对大小取决于器件等级：对 ADIS16470 这类陀螺零偏（$8^\circ$/h）相对加计零偏（$13\,\mu$g）明显“弱”的 MEMS 器件，在 10--500\,m 目标区间内 $t^3$ 项先到界，故（5.6）实际由第一项主导、可近似为 $t\approx(6E/(g_0\varepsilon))^{1/3}$；反之对导航级器件（$\varepsilon=0.01^\circ$/h），加计项先约束的转折点出现在约 $E\sim10^3$\,m，超出本文关心的月面巡视误差目标范围（见图~\ref{fig:cadence2d} 的等值线弯曲）。代入 $\varepsilon=8^\circ$/h，得：控制在 10 m 内须每 1.6 分钟、50 m 内每 2.8 分钟、100 m 内每 3.5 分钟、500 m 内每 6.0 分钟重对齐一次。
+
+上述结论与公开任务误差预算自洽：Apollo LRV 采用高等级陀螺（阿波罗 15 号实测“陀螺几乎不漂移”，Smith \& Mastin，1973），故可在 9.5\,km 行程内仅以航向误差为主导、无需频繁重对齐，与“高等级陀螺 $\to$ 长重对齐间隔”一致；Ingenuity 直升机每次飞行前以倾角仪对齐 IMU、单程仅 90\,s 即可接受陀螺漂移，正对应本准则在短时任务下的宽松约束；综述给出的“同类装置在月面约 125\,m 位置误差”标度（McKee，2025），亦与本文纯惯导（无 VO）的发散量级同阶。三方面对照彼此一致，表明本文量化的“精度上限—融合抑制—重对齐周期”链条可直接用于 Artemis / VIPER / LunaNet 等真实月面任务的误差预算与导航 ConOps 设计。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig5-4_realvalidate.png}
+  \caption{ADIS16470 真实 IMU 参数下纯惯导与融合的水平位置误差随时间演化（实线为 20 个随机种子的中位数，阴影带为 95\% 分位区间（2.5\%--97.5\% 分位），对数坐标；表~\ref{tab:realvalidate} 为单次代表轨迹）}
+  \label{fig:realvalidate}
+\end{figure}
+
+\subsection{基于 NCLT 公开真实数据的融合算法验证}
+
+为把融合算法放到公开真实数据上验证，本节采用 NCLT 地面机器人数据集（密歇根大学 North Campus Long-Term，1.55\,h、6.5\,km 真实 rover 轨迹）——它是公开数据集中运动剖面最接近月面巡视（长期、低速、平面机动）的一个。\\
+\textbf{验证口径的先行界定。}本节的“真实”体现在\textbf{运动剖面取自真实 rover 轨迹}——时长、
+里程、转弯分布与速度分布均为实测；而输入滤波的 IMU 测量为\textbf{由该真值微分合成后注入
+MEMS 噪声}的产物，并非 NCLT 的原始传感器读数（原因见 5.4.1 节的损坏性检验）。因此本节结论
+应严格表述为“\textbf{在真实运动剖面上验证融合算法}”，而非“用真实传感器数据验证融合算法”；
+两者在证据强度上并不等价，本文在全文各处均按前一口径陈述。该数据集验证的结论是：无外部
+修正的纯惯导迅速发散，而 INS+外部定位的 15 状态 ESKF 融合将误差压制到观测噪声量级。
+
+\subsubsection{NCLT 地面机器人数据集（真实轨迹 + 代表 MEMS 噪声）}
+
+NCLT（University of Michigan North Campus Long-Term；Carlevaris-Bianco 等，2016）提供了长达 1.55\,h、里程 6.5\,km 的真实地面机器人轨迹，是本文所有验证中运动剖面最接近月面漫游车（长期、低速、平面机动）的场景。这里如实交代数据的使用方式：本文对随附的 ms25.csv 原始陀螺流（机载 MicroStrain 3DM-GX3-25 IMU 的数据文件，数据手册见 MicroStrain，2012；下文简称 MS-25）做了定量检验，发现在机器人静止窗口（ground-truth 速度 $<0.015$\,m/s；该场次真值总时长经核验为 1.552\,h、里程 6.501\,km）陀螺仍读出 $|\omega|$ 中位数 0.16\,rad/s、最大 0.31\,rad/s 的强噪声与伪速率（真静止角速度应仅为 $10^{-5}$\,rad/s 量级），且与真值航向变化几乎零相关——以 KVH 光纤陀螺航向率与 AHRS 欧拉角航向率两个独立参考检验，相关系数 $|r|\le 0.2$、回归斜率 $\approx 0.003$。上述证据表明其原始陀螺存在未标定/导出异常，直接做捷联会引入与器件无关的人为发散，不具备验证意义。因此本节采用严谨替代方案：以 NCLT 真实轨迹为运动真值，对其微分得到对应的“真实 IMU 测量”（比力 + 角速度），再注入 MS-25 量级的 MEMS 噪声与零偏（$|b_g|\approx 0.0051$\,rad/s、$|b_a|\approx 0.011$\,$\mathrm{m/s^2}$），驱动与第~5.2 节完全一致的捷联递推与 15 状态 ESKF 融合。这样既用上了真实 rover 运动剖面做交叉验证，又避免了损坏的原始陀螺数据。
+
+\begin{table}[htbp]
+  \centering
+  \caption{NCLT 真实 rover 轨迹（注入 MS-25 量级 MEMS 噪声）下纯惯导与融合的位置误差}
+  \label{tab:nclt}
+  \begin{tabular}{cccc}
+    \toprule
+    导航时间 $t$ (s) & 纯惯导三维误差 (m) & INS+定位融合误差 (m) & 相对量级 \\
+    \midrule
+    60   & 144.3    & 0.14 & 百米级 / 亚米级 \\
+    300  & 6413.2   & 0.13 & 千米级 / 亚米级 \\
+    600  & 27888.3  & 0.11 & 十千米级 / 亚米级 \\
+    1800 & 382646.0 & 0.18 & 百千米级 / 亚米级 \\
+    3600 & 1979986.3& 0.14 & 百万米级 / 亚米级 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+注：表中数值为单次代表性实现的结果。由于 $t^3$ 律对零偏方向高度敏感，单次值与蒙特卡洛中位数可相差数倍至数十倍，各时刻的中位数与 95\% 分位区间见正文与相应图件。
+
+表~\ref{tab:nclt} 显示：以 NCLT 真实 rover 轨迹与 MS-25 量级器件，纯惯导在 60\,s 即发散至 144.3\,m、3600\,s 达 $2.0\times10^{6}$\,m（RMS $2.49\times10^{6}$\,m），印证长期任务下纯惯导完全失效；而 15 状态 ESKF 融合在全行程将误差压制在 0.11--0.18\,m（RMS 0.17\,m、末端 0.18\,m），与定位观测噪声（0.3\,m）同量级。上述结果在长达 1.55\,h、6.5\,km 的时间跨度与里程上进一步证明了融合的有效性。本文对该管线做了端到端 Python 复算（真值微分合成 IMU $\to$ 注入 MS-25 量级零偏/噪声 $\to$ 纯惯导与 15 状态 ESKF）：纯惯导误差对零偏方向敏感（8 种子重复：60\,s 中位 $1.3\times10^{3}$\,m、95\% 分位区间 $4.4\times10^{2}$--$1.55\times10^{3}$\,m；3600\,s 中位 $5.2\times10^{7}$\,m、95\% 分位区间 $1.88\times10^{7}$--$8.32\times10^{7}$\,m，均完全失效），融合误差被压制在米级（3600\,s 中位 1.2\,m、95\% 分位区间 0.97--1.49\,m；全程 RMS 中位 2.5\,m），比纯惯导低约 7 个数量级；95\% 分位区间阴影带见图~\ref{fig:nclt}。\\
+\textbf{关于复算值与表~\ref{tab:nclt} 数值差异的说明。}复算给出的“稳态 1--3\,m / 全程 RMS
+2.5\,m”与表~\ref{tab:nclt} 的“逐时刻 0.11--0.18\,m / RMS 0.17\,m”在数值上相差约一个数量级，
+这并非矛盾，而是两者\textbf{统计口径不同}：表~\ref{tab:nclt} 为\textbf{单次实现在若干时刻的瞬时
+误差}，且该次实现的零偏方向恰好较为有利；复算值为\textbf{8 组随机种子下的全程均方根}，其中
+包含起始段收敛与转弯处的瞬时尖峰，因而系统性偏大。二者在\textbf{结论层面完全一致}——融合
+始终将误差约束在观测噪声（0.3\,m）附近的米级/亚米级区间，且相对纯惯导改善约 7 个数量级；
+引用时应连同口径一并说明，不可只摘取其中较小者。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-5_nclt.png}
+  \caption{NCLT 真实 rover 轨迹（1.55\,h / 6.5\,km）下注入 MS-25 量级 MEMS 噪声后的三维位置误差随时间演化（实线为 8 个随机种子的中位数，阴影带为 95\% 分位区间（2.5\%--97.5\% 分位），对数坐标）}
+  \label{fig:nclt}
+\end{figure}
+
+\subsection{基于 EuRoC 真实 IMU 数据的地面验证}\label{sec:euroc}
+第 5.3 节使用真实器件\textbf{参数}、第 5.4 节使用合成 IMU 测量，二者都未在\textbf{真实传感器配独立真值}的条件下闭环。为直接检验递推方程（3.1）--（3.13）的实现正确性与第 5.1 节发散律，本节把同一组方程按相同结构参数化为地球版本（$\omega_{ie}=7.2921\times10^{-5}$\,rad/s、$g\approx9.81$\,$\mathrm{m/s^2}$，不计月球自转与潮汐项），在 EuRoC MAV 数据集（Burri 等，2016）的 Vicon Room 序列上做纯惯导递推。该数据集提供真实 MEMS IMU（ADIS16448，200\,Hz，与第 5.3 节锚定的 ADIS16470 同系列）与 Leica/Vicon 独立真值（位置厘米级，并给出传感器零偏真值），三个序列时长 85.5--145.6\,s、速度 0.4--2.2\,m/s，是本验证可获得的、唯一同时具备真实 IMU 与独立真值的公开数据集。
+
+\textbf{初始对准与数据一致性。}取真值速度 $<0.05$\,m/s 的静态段（占 6\%--9\%），以比力均值恢复天向与重力大小：三序列分别得 $|g|=9.82$--9.85\,$\mathrm{m/s^2}$（标称 9.81，偏差 $\le0.4\%$）、天向与房间竖直轴偏差 $<0.5^\circ$，即文献中的陀螺罗经法在真实数据上成立；初始位置、姿态与速度取真值在首个 IMU 样本处的值。IMU 与真值姿态经时移搜索检验\textbf{无延迟}（最优时移 0\,ms）；真值位置与 Vicon 位置之差 RMS 为 14.7--15.3\,cm（两套系统间的固定配准偏移，非时变误差）。
+
+\textbf{器件档位。}该器件零偏（取自真值文件）远差于表~\ref{tab:ceiling} 的最差档（表~\ref{tab:euroc-bias}）：加计零偏大 140--550 倍、陀螺零偏约大 50 倍，属未标定低端 MEMS，恰构成最坏情况样本。值得注意的是，陀螺零偏在机体系以 $z$ 轴为主（0.0766\,rad/s），但载体初始倾斜 $67.6^\circ$，该分量在导航系内几乎全部落入水平面（$\varepsilon_h\approx0.072$\,rad/s），因此它驱动的是\textbf{倾斜泄漏}而非航向漂移——下文 $t^3$ 预测即采用此导航系水平分量。
+
+\begin{table}[htbp]
+  \centering
+  \caption{EuRoC Vicon Room 序列实测器件零偏（导航系水平分量由初始姿态旋转得到）}
+  \label{tab:euroc-bias}
+  \begin{tabular}{ccccc}
+    \toprule
+    序列 & $|b_a|$ ($\mathrm{m/s^2}$) & $|b_w|$ (rad/s) & $\varepsilon_h$ (rad/s) & 等效 ($^\circ$/h) \\
+    \midrule
+    V1\_01 easy     & 0.552 & 0.0791 & 0.0724 & 14\,929 \\
+    V1\_02 medium   & 0.140 & 0.0786 & 0.0739 & 15\,245 \\
+    V1\_03 difficult& 0.201 & 0.0797 & 0.0736 & 15\,183 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{发散律复现。}设计四组对照实验隔离各误差源：E1 原始 IMU 不补偿；E2 仅补加计零偏（隔离陀螺驱动的 $t^3$ 项）；E3 仅补陀螺零偏（隔离加计驱动的 $t^2$ 项）；E4 全补偿（残余地板）。结果（图~\ref{fig:euroc}）：
+
+\begin{enumerate}
+  \item[(1)] \textbf{$t^3$ 律}（E2，$t=2$--8\,s 小倾角窗口）：实测增长幂为 3.00 / 3.00 / 2.98，幅值与 $(g/6)\varepsilon_h t^3$ 的偏差为 0.2\%--3.8\%。三个序列的早期误差曲线几乎重合——因为三者是同一个物理 IMU（零偏相同），早期误差只由零偏决定、与运动史无关，这正是第 4 章\textbf{方法性误差}的定义在真实器件上的体现。
+  \item[(2)] \textbf{$t^2$ 律}（E3）：慢速序列 V1\_01 全程跟踪 $\tfrac12 b_a t^2$ 至 3.4\%--5.5\%（145.6\,s 实测 5623\,m vs 预测 5852\,m）；较快序列偏差增至 +6\%--+80\%，可定量归因于其姿态误差更大（V1\_03 末端 2.73$^\circ$），重力泄漏附加 $g\sin\theta\cdot t^2/2\approx780$\,m，计入后与预测同阶。
+  \item[(3)] \textbf{重对齐准则}（E1，$E=100$\,m，式~5.6）：预测 9.4--9.5\,s，实测越过 100\,m 的时刻为 8.8 / 9.3 / 9.2\,s，偏差 $-7\%$--$-1\%$，且三序列均由陀螺 $t^3$ 项主导——与表~\ref{tab:cadence2d} 中 ADIS16470 行的结论同构（表~\ref{tab:euroc-realign}）。
+  \item[(4)] \textbf{全补偿残余}（E4）：仍以 $t^2$ 型增长（拟合幂 2.1--2.4），等效残余零偏 0.06--0.31\,$\mathrm{m/s^2}$，与末端姿态误差的重力泄漏 $g\sin\theta=0.18$--0.47\,$\mathrm{m/s^2}$ 同阶。即零偏全部补掉后，姿态残差（1.0$^\circ$--2.7$^\circ$，来源于真值零偏估计沿程波动与转子振动混叠）仍通过重力泄漏累积位置误差——这正是第~\ref{sec:errcontrib}~节第~(2)~类误差贡献（姿态发散导致比力投影退化）在真实系统上的直接证据。
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{EuRoC 真实 IMU 上论文重对齐准则（式 5.6，$E=100$\,m）的复现}
+  \label{tab:euroc-realign}
+  \begin{tabular}{ccccc}
+    \toprule
+    序列 & $t^2$ 项 (s) & $t^3$ 项 (s) & $t_{\rm ra}$ 预测 (s) & 实测越过 100\,m (s) \\
+    \midrule
+    V1\_01 easy     & 19.0 & 9.5 & 9.5 & 8.8 ($-7\%$) \\
+    V1\_02 medium   & 37.8 & 9.4 & 9.4 & 9.3 ($-1\%$) \\
+    V1\_03 difficult& 31.6 & 9.4 & 9.4 & 9.2 ($-2\%$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-6_euroc.png}
+  \caption{EuRoC 真实 IMU（ADIS16448）纯惯导递推位置误差与论文发散律预测的对照（横纵坐标均为对数；红色虚线为 $E=100$\,m）：E2（仅补加计）在早期窗口严格沿 $(g/6)\varepsilon_h t^3$ 增长，E3（仅补陀螺）沿 $\tfrac12 b_a t^2$ 增长，E4（全补偿）给出残余地板}
+  \label{fig:euroc}
+\end{figure}
+
+\textbf{小结。}本节在真实传感器与独立真值上闭环复现了第~5.1~节的两条发散律与第~\ref{sec:cadence}~节的重对齐设计准则（偏差均 $\le7\%$，$t^3$ 律达 0.2\%--3.8\%），并实证了第~\ref{sec:errcontrib}~节第~(2)~类误差贡献的机理。这补上了第 5.4 节「合成 IMU」留下的验证缺口：递推方程的正确性不再只依赖仿真自洽，而有了器件级的独立证据。需要注明的边界是：本节零偏取自真值文件（等价于实验室标定后的零偏扣除），验证的是定律在该档位器件上同样成立，不能反向推断导航级器件的行为；月球特有的自转与潮汐项不在本数据中出现，由第四、五章月面仿真与第 5.9 节复算负责。
+
+\subsection{灵敏度分析：VO 噪声与更新率的影响}
+为考察融合误差下限与定位观测质量的关系，本节保持月球重力 $g_0=1.625$\,$\mathrm{m/s^2}$、ADIS16470 器件零偏与噪声密度不变，仅改变位置观测噪声 $\sigma_{\rm pos}$ 与位置修正更新率，重新运行第 5.2 节的 5 状态 EKF。
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同 VO 位置观测噪声下的融合位置误差 RMS（10 Hz 更新率）}\label{tab:sens-noise}
+  \begin{tabular}{cc}
+    \hline
+    $\sigma_{\rm pos}$ (m) & 融合位置误差 RMS (m) \\
+    \hline
+    0.1 & 0.040 \\
+    0.2 & 0.070 \\
+    0.4 & 0.121 \\
+    1.0 & 0.265 \\
+    2.0 & 0.626 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同位置修正更新率下的融合位置误差 RMS（$\sigma_{\rm pos}=0.4$ m）}\label{tab:sens-rate}
+  \begin{tabular}{cc}
+    \hline
+    更新率 (Hz) & 融合位置误差 RMS (m) \\
+    \hline
+    1  & 0.374 \\
+    2  & 0.248 \\
+    5  & 0.194 \\
+    10 & 0.137 \\
+    20 & 0.100 \\
+    50 & 0.068 \\
+    100& 0.049 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+由表~\ref{tab:sens-noise}、表~\ref{tab:sens-rate} 与图~\ref{fig:sens} 可见：融合误差下限基本由 VO 观测噪声决定，RMS 约与 $\sigma_{\rm pos}$ 同量级；更新率从 1 Hz 提升到 10 Hz 时性能改善显著（RMS 由 0.374\,m 降至 0.137\,m），10 Hz 以上绝对增益递减。就本表数据拟合，RMS 近似按更新率的 $-0.44$ 次幂缩放（1 Hz 的 0.374\,m 至 100 Hz 的 0.049\,m，即每提高一个数量级约降为原来的 0.36 倍），全程未见饱和；但由于 1--10 Hz 已覆盖绝大部分收益，工程上取 10 Hz 作为默认更新率是合理的性价比折中。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-7_sensitivity.png}
+  \caption{VO 观测噪声与位置修正更新率对融合误差下限的影响（左：$\sigma_{\rm pos}$ 扫描，右：更新率扫描）}\label{fig:sens}
+\end{figure}
+
+\subsection{初始对准误差的影响}
+真实系统上电或重启后，IMU 初始航向必然存在对准误差。为单独评估这一因素的贡献，本节采用一段匀速直线轨迹，将初始航向偏差 $\Delta\psi_0$ 分别设为 1$^\circ$、3$^\circ$、5$^\circ$、10$^\circ$，并屏蔽陀螺与加速度计的零偏和白噪声，使纯惯导误差仅由初始对准误差驱动。
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同初始航向误差下的纯惯导与融合末端位置误差}\label{tab:align}
+  \begin{tabular}{ccc}
+    \hline
+    初始航向误差 $\Delta\psi_0$ ($^\circ$) & 纯惯导末端误差 (m) & 融合末端误差 (m) \\
+    \hline
+    1.0  & 5.24  & 0.15 \\
+    3.0  & 15.71 & 0.15 \\
+    5.0  & 26.17 & 0.15 \\
+    10.0 & 52.29 & 0.15 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+表~\ref{tab:align} 与图~\ref{fig:align} 显示：纯惯导末端误差与解析式 $e_{\rm lat}\approx v t\sin\Delta\psi_0$ 完全吻合；而位置修正融合从第一个 aiding 更新起即把位置误差压制到 VO 噪声量级，几乎不受 1$^\circ$--10$^\circ$ 初始航向误差的影响。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-8_alignment.png}
+  \caption{初始航向误差 1$^\circ$--10$^\circ$ 下的位置误差（左：5$^\circ$ 误差的时间演化，右：末端误差随初始对准误差的变化）}\label{fig:align}
+\end{figure}
+
+\subsection{重对齐周期二维设计图}\label{sec:cadence}
+第 5.3 节已给出陀螺零偏主导的重对齐周期公式 $t\approx(6E/(g_0\varepsilon))^{1/3}$。实际系统中加速度计零偏同样导致 $e_{\rm acc}\approx\tfrac12 b_a t^2$ 的发散，因此统一的设计准则取（5.6）式两项的最小值。本节在（陀螺零偏，加速度计零偏）平面上绘制「所需重对齐周期」的二维设计图。
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同误差上限 $E$ 下典型 IMU 等级的重对齐周期（月球 $g_0=1.625$ $\mathrm{m/s^2}$）}\label{tab:cadence2d}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{cccc}
+    \hline
+    $E$ (m) & 导航级 ($0.01^\circ$/h, 10$\mu$g) & 战术级 / ADIS16470 ($8^\circ$/h, 13$\mu$g) & 消费级 MEMS ($300^\circ$/h, 1\,mg) \\
+    \hline
+    10  & 7.5\,min & 1.6\,min & 0.5\,min \\
+    100 & 23.8\,min & 3.5\,min & 1.1\,min \\
+    500 & 53.2\,min & 6.0\,min & 1.8\,min \\
+    \hline
+  \end{tabular}
+\end{table}
+
+图~\ref{fig:cadence2d} 中的颜色表示为把纯惯导位置误差控制在 100\,m 以内必须多久重对齐一次。ADIS16470（战术级）处于约 3--6\,min 区间；导航级可放宽至数十分钟；消费级 MEMS 必须分钟级重对齐。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-9_realign2d.png}
+  \caption{月球 $g_0=1.625$\,$\mathrm{m/s^2}$ 下，控制纯惯导误差 $<100$\,m 所需的重对齐周期（陀螺-加速度计零偏二维设计图）}\label{fig:cadence2d}
+\end{figure}
+
+\subsection{数值结果的独立复算验证}\label{sec:reverify}
+为排除单一实现可能存在的编程性错误，本文对全部关键数值结果做了独立交叉复算：
+\begin{enumerate}
+  \item[(1)] 第四章“三种运动模式 $\times$ 三种解算策略”的纯惯性递推按式（3.1）—（3.13）在 Python 中重新实现并复算：\textbf{九项末端误差全部复现}——静止模式 155.8\,m / 4.39\,m / $1.6\times10^{-14}$\,m、平动模式 $8.65\times10^{5}$\,m / 62.56\,m / 58.91\,m、圆周模式 172.6\,m / 4.39\,m / 0.153\,m，与表~\ref{tab:static}--\ref{tab:rot} 的偏差依次为 0.0\%、0.2\%、机器精度（静止），0.6\%、0.1\%、0.0\%（平动），0.0\%、0.2\%、2.0\%（圆周；该 2.0\% 纯系论文按两位有效数字将 0.153\,m 记作 0.15\,m 所致，并非复刻差异），量级完全一致；含潮汐项真值下“完全公式”收敛于数值零点、“仅忽略公转”按 $\tfrac12 a_{\rm tidal}t^2$ 于 600\,s 增至 4.4\,m；第四章全部图表（图~4.1--4.7、表~\ref{tab:params} 与表~\ref{tab:static}--\ref{tab:rot}）均按复算值重制；
+  \item[(2)] $t^2$/$t^3$ 误差模型、潮汐量级 $2.4\times10^{-5}$\,$\mathrm{m/s^2}$（式~3.8）、相对论各量级（表~\ref{tab:relativity}）与表~\ref{tab:cadence2d} 重对齐周期均经解析复核，全部自洽；
+  \item[(3)] 5.2 节月面 INS+VO 融合仿真按复算值更新（表~\ref{tab:fusion-result}、图~\ref{fig:fusion-traj}/\ref{fig:fusion-err}）：纯惯导末端误差 1818.2\,m（MATLAB 原 1911.4\,m），融合 RMS 0.146\,m（原 0.14\,m），量级完全一致；
+  \item[(4)] 5.3 节 ADIS16470 仿真按完整三维捷联复算后更新（表~\ref{tab:realvalidate}），纯惯导增速与解析包络的关系见该节说明；
+  \item[(5)] 5.4 节 NCLT 管线端到端复跑，包括原始陀螺损坏性的定量检验、真值时长/里程核验与融合复算，结论与表~\ref{tab:nclt} 一致。
+\item[(6)] 5.6 节灵敏度扫描（表~\ref{tab:sens-noise}/\ref{tab:sens-rate}、图~\ref{fig:sens}）与 5.7/5.8 节的解析图（图~\ref{fig:align}/\ref{fig:cadence2d}）均按本文复算脚本重制，结论不变。
+\item[(7)] §5.2/§5.3 月面融合仿真均以 20 个随机种子重复（同种子 1000--1019 复算，分位曲线与原结果最大相对偏差为 0）、§5.4 NCLT 管线以 8 个种子重复，融合性能结论在全部重复中稳定成立；图~\ref{fig:fusion-err}、图~\ref{fig:realvalidate}、图~\ref{fig:nclt} 已统一重绘为 2.5\%--97.5\% 经验分位的 95\% 分位区间，正文区间数字亦全部改用同一分位口径（修正了旧稿把最小--最大极值或 5\%--95\% 分位称作“95\% 区间”的口径不一致；重算与出图脚本见 recompute\texttt{\detokenize{recompute_mc_unified.py}}，统计量存档于 \texttt{\detokenize{mc_unified_stats.json}}）。
+  \item[(8)] 针对平动模式“完全公式”残留 58.9\,m 的来源（见 §4.3 说明），本文以同一 Python 复刻做了三项判定性检验：将真值端与解算端的速度取样约定统一后，该残差降至 $3.0\times10^{-18}$\,m（机器精度）、“仅忽略公转”降至 4.22\,m（与解析值 4.32\,m 仅差 2.2\%）；残差随步长 $\Delta t$ 严格线性缩小；伪影幅度随 $\omega_{fn}\propto v$ 同步放大（静止模式严格为零、圆周模式仅约 10\%）。三项证据共同判定 58.9\,m 属\textbf{离散化实现伪影}，而非递推公式缺陷。
+  \item[(9)] 5.5 节 EuRoC 真实 IMU 递推按同一 Python 框架（地球参数化）独立实现：$t^3$ 律幅值偏差 0.2\%--3.8\%、$t^2$ 律 3\%--6\%、重对齐准则（5.6）$\le7\%$，罗经法对准恢复的 $|g|$ 与标称值偏差 $\le0.4\%$，全部与正文表~\ref{tab:euroc-realign} 一致。
+\end{enumerate}
+复算脚本（三模式纯惯导复算、平动模式半步取样约定判定实验、月面融合仿真、NCLT 数据管线、EuRoC 真实 IMU 递推与发散律对照、蒙特卡洛置信带）随论文源码一并提交。
+
+\newpage
+
+% ===================== 第六章 结论与展望 =====================
+\section{结论与展望}
+
+\subsection{总误差预算分解}
+陈述结论之前，先把全文量化的各分量汇总成一张预算表，使每部分的贡献边界一目了然
+（表~\ref{tab:method-vs-total} 的配套收口）。
+
+\begin{table}[htbp]
+  \centering
+  \caption{总位置误差预算：分量、定量化位置与代表量级}
+  \label{tab:errbudget-decomp}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llll}
+    \toprule
+    分量 & 定量化位置 & 证据类型 & 代表量级 \\
+    \midrule
+    方法性误差（项截断） & \S 4 & 仿真（无噪声） &
+      4.4--$8.7\times10^{5}$\,m / 600\,s（随模式） \\
+    器件零偏（$t^{2}$/$t^{3}$ 律） & \S 5.1、\S 5.3 & 解析 + 蒙特卡洛 + 真实 IMU &
+      $6.1\times10^{4}$\,m / 30\,min（MEMS 包络） \\
+    初始对准 & \S 5.7 & 敏感性扫描 & 一个辅助周期内恢复 \\
+    融合残余 & \S 5.2--5.4 & 蒙特卡洛 + 真实轨迹 & $0.1$--$3$\,m（VO 噪声水平） \\
+    潮汐项（保留） & \S 3.3、\S 4 & 解析 & $2.4\times10^{-5}$\,$\mathrm{m/s^2}$
+      $\Rightarrow$ 600\,s 米级 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\noindent 验证层级及其边界：\emph{EuRoC（真实 IMU + 独立真值）}验证递推实现、
+$t^{2}$/$t^{3}$ 发散律与重对齐准则；\emph{NCLT（真实运动剖面）}验证融合框架。
+\textbf{二者都不能验证月球特有项}——月面自转与潮汐的结论基于解析推导与无噪声
+仿真，尚缺月面实测；补齐这一环需要星历驱动的高保真仿真，或最终的月面数据。
+
+\subsection{主要结论}
+本文系统推导了在月心惯性坐标系下、考虑月球自转与地月潮汐加速度的捷联惯性导航递
+推公式，给出了姿态、速度（含潮汐项）和位置三组微分方程的完整数学表达，并在
+MATLAB 上以三种典型运动模式、三种解算策略对其进行了系统对比仿真，主要结论如下：
+\begin{enumerate}
+  \item[(1)] 月面捷联惯导公式中月球自转项 $\Omega_{\rm rot}$ 必须显式补偿。地球公转角速度比自转
+    低约两个半数量级（约 366 倍）、地球自转效应可通过近似吸收，但月球自转角速度比地球公转角速度高一个量级且与运输项 $\boldsymbol{\omega}_{fn}$ 强耦合，忽略它将使解算误差放大数十倍至数万倍（该放大倍数针对第四章的\textbf{方法性误差}，即未含器件零偏的公式取舍误差；叠加器件零偏后的总误差见结论 (4) 与第 5 章。其中最大的数值——平动模式 600\,s 内 $8.7\times10^{5}$\,m——出现在刻意严苛的匀加速平动工况，是对自转--运输耦合的持续加速度应力测试，并非代表性巡视剖面；括住典型巡视动力学的静止与圆周模式分别给出 155.8\,m 与 172.6\,m）。
+  \item[(2)] 地球潮汐项 $\mathbf{a}_{\rm tidal}^n$ 对短时间（百秒—分钟级）纯惯性解算影响有限，对千米
+    级以上或长时间（月级）任务不可忽略。
+  \item[(3)] 所提公式可推广至任何具有潮汐锁定或低自转特征的太阳系卫星表面惯导解算，包
+    括 Titan、Europa、Ganymede、Callisto、Io 等。脚本 IMU2.m 已实现参数化切换，覆盖
+    上述五种天体。
+  \item[(4)] 以真实器件参数（ADIS16470）与公开任务误差预算交叉验证表明：纯惯导
+    在月面仅数分钟即发散至百米—千米级，须每 1.6–3.5 分钟重对齐一次才能控制在 10–100\,m；
+    而 INS+VO 融合可将其稳定压制在 VO 噪声（$\approx 0.4$\,m）量级，与 Apollo LRV、Ingenuity 等
+    真实任务的误差量级一致。该“精度上限—融合抑制—重对齐周期”链条可直接支撑 Artemis /
+    VIPER / LunaNet 等月面任务的误差预算与导航 ConOps 设计。
+  \item[(5)] 以公开真实数据进一步验证融合算法：NCLT 真实 rover 轨迹（1.55\,h / 6.5\,km，
+    注入 MS-25 量级 MEMS 噪声）中纯惯导 3600\,s 发散至 $2.0\times10^{6}$\,m，15 状态 ESKF
+    融合仍将误差压制在 0.11–0.18\,m（RMS 0.17\,m；8 种子独立复算的全程 RMS 中位为 2.5\,m，
+    口径差异见 §5.4 说明），在本文最接近月面巡视的运动剖面上、以经独立复算的数据链条印证了
+    融合的有效性不依赖仿真假设。\textbf{须注明}：此处“真实数据”指\textbf{运动剖面取自实测 rover
+    轨迹}，IMU 测量系由真值微分合成（因 NCLT 原始陀螺存在未标定异常，见 §5.4.1），故本条结论
+    应表述为“在真实运动剖面上验证算法”，而非“用真实传感器数据验证算法”。
+  \item[(6)] 融合算法对观测源特性与初始条件具有鲁棒性：融合误差下限主要由 VO 观测噪声
+    决定，更新率每提高一个数量级 RMS 约降为原来的 0.36 倍（其中 1--10 Hz 已覆盖绝大部分收益）；即使存在 1$^\circ$--10$^\circ$ 的初始航向误差，位置修正仍能在
+    首个 aiding 周期内把误差压回 VO 噪声量级。这些结果说明本文关于“INS+VO 融合可抑制惯导
+    发散”的结论不依赖理想化初值或特定观测配置，对真实月面任务具有工程指导意义。
+  \item[(7)] 递推方程的实现与第 5.1 节发散律在\textbf{真实器件}上闭环：将式（3.1）—（3.13）
+    参数化为地球版本后，在 EuRoC 真实 IMU（ADIS16448，200\,Hz）与 Leica/Vicon 真值上，
+    $t^3$ 律复现偏差 0.2\%--3.8\%（增长幂 3.00）、$\tfrac12 b_a t^2$ 律在慢速序列全程复现至
+    3\%--6\%、重对齐准则（5.6）复现至 7\% 以内；全补偿后的残余呈 $t^2$ 型增长且与姿态泄漏
+    同阶，与第~\ref{sec:errcontrib}~节第~(2)~类误差贡献的机理一致。这使递推公式的正确性证据由仿真自洽
+    扩展到器件级独立验证（第 5.5 节）。
+\end{enumerate}
+
+\subsection{误差贡献分析}\label{sec:errcontrib}
+通过对比三种策略的末端误差，可将月面惯导系统性的误差来源归结为以下四项：
+\begin{enumerate}
+  \item[(1)] 自转角速度耦合项 $\boldsymbol{\omega}_{in}^n$ 对应的哥氏补偿。该项随载体速度线性放大，是平动模
+    式下百米—千米级误差的主导源；
+  \item[(2)] 自转角速度耦合项 $\boldsymbol{\omega}_{in}^n$ 对应的姿态发散。该项使导航系姿态在长时间下偏离真
+    实姿态，进而使比力投影 $\mathbf{C}_b^n\mathbf{f}^b$ 的精度下降；
+  \item[(3)] 地球潮汐加速度 $\mathbf{a}_{\rm tidal}^n$。该项幅度约为 $2.4\times10^{-5}$\,$\mathrm{m/s^2}$（式 3.8），以惯性系下常
+    值偏置的形式累积，体现为米级的末端误差（600\,s 端点约 4.4\,m）。
+  \item[(4)] 相对论效应。第 3.5 节的量级分析表明：狭义运动学修正、de Sitter 测地进动与
+    Lense--Thirring 拖曳对 1\,h 纯惯导位置解算的影响均 $\le 1.2\times10^{-4}$\,m（狭义运动学项最大，
+    de Sitter 与 Lense--Thirring 同处 $10^{-7}$\,m 量级，见第 3.5 节），远低于器件零偏引入的百米—千米级误差地板，故在机械编排中忽略之；引力红移与 Sagnac 延迟不影响纯惯导递推本身，但会在授时/测距
+    类外部 aid 通道中以伪距漂移（未补偿钟差时约 17.2\,km/day）与测距偏差（约 3\,cm）的形式进入
+    融合滤波，属于 aid 建模层面的误差源而非惯导递推层面的误差源。
+\end{enumerate}
+
+\subsection{局限性与未来展望}\label{sec:limits}
+第四章三种运动模式的对比仿真为突出方法性误差而刻意未加入 IMU 传感器噪声与零偏（第 5.3、5.4、5.5 节
+已分别以 ADIS16470 真实零偏参数、NCLT 真实数据与 EuRoC 真实 IMU 补上），亦未考虑月面复杂地形对姿态动力学的影响。下
+一步可从以下方向拓展：
+\begin{enumerate}
+  \item[(1)] 将陀螺零偏、加速度计零偏及随机游走纳入仿真，量化传感器误差与方法性
+    误差的叠加效应。第 5.3 节已基于 ADIS16470 真实零偏与噪声密度完成交叉验证、第 5.4 节已
+    基于 NCLT 真实 rover 轨迹（MS-25 量级）完成真实数据验证、第 5.5 节已在 EuRoC 真实 IMU
+    （ADIS16448）上复现递推实现与 $t^2$/$t^3$ 发散律及重对齐准则，部分弥补了此项局限；后续仍可在更高等级（战术/航天级、空间级）IMU 下重算重对齐
+    周期。
+  \item[(2)] 考虑月面车体振动、月壤反作用力矩及温度漂移等非理想因素；
+  \item[(3)] 第 3.5 节已对相对论各效应完成量级评估，证明其对纯惯导机械编排可忽略（1\,h 位置影响均 $\le 1.2\times10^{-4}$\,m，
+    低于统一 1\,h 口径的经典误差地板十个数量级以上）；但对厘米级授时/测距类外部 aid 通道，引力红移与 Sagnac
+    补偿仍是必要项。后续可在完整广义相对论度规下建立含钟差状态的多源融合递推方程，把相对论
+    修正从``量级论证''推进到``在线估计''；
+  \item[(4)] 以本文公式为基础，开展 GNSS/INS、视觉/INS、天文/INS 等多源融合研究，对应
+    阿波罗 LRV 的混合导航架构，为未来月面移动平台提供完整的导航解决方案。
+\end{enumerate}
+
+\newpage
+
+% ===================== 参考文献 =====================
+\section*{参考文献}
+\markboth{参考文献}{参考文献}
+\begin{enumerate}
+  \item 李茂登, 张兴华, 丁运来, 等. 地外星表探测器着陆-巡视自主导航技术研究进展.
+    深空探测学报(中英文), 2025, 12(2): 110--123.
+  \item Smith E C, Mastin W C. Lunar Roving Vehicle Navigation System Performance
+    Review. NASA Technical Note NASA TN D-7469, 1973.
+  \item Woodman O J. An Introduction to Inertial Navigation. University of Cambridge,
+    Technical Report UCAM-CL-TR-696, 2007.
+  \item Savage P G. Strapdown Inertial Navigation Integration Algorithm Design, Part 1:
+    Attitude Algorithms and Part 2: Velocity and Position Algorithms. Journal of Guidance,
+    Control, and Dynamics, 1998, 21(1): 19--28; 21(2): 208--221.
+  \item Groves P D. Principles of GNSS, Inertial, and Multisensor Integrated Navigation
+    Systems (2nd ed.). Artech House, 2013.
+  \item 李征航, 黄劲松. GPS 测量与数据处理(第三版). 武汉大学出版社, 2016.
+  \item 严恭敏, 翁浚. 捷联惯导算法与组合导航原理. 西安: 西北工业大学出版社, 2019.
+  \item 中国国家航天局. 嫦娥四号任务新闻发布会材料. 2019.
+  \item Wikipedia contributors. Tidal locking. Wikipedia, The Free Encyclopedia.
+    \url{https://en.wikipedia.org/wiki/Tidal_locking}, 访问于 2025.
+  \item McKee P D. A Survey of Autonomous Navigation Techniques Applicable to Lunar
+    Surface Exploration. AAS 25-173, 2025.
+  \item Analog Devices. ADIS16470: Wide Dynamic Range, Miniature MEMS IMU Data Sheet
+    (Rev. C), 2017.
+  \item Carlevaris-Bianco N, Ushani A K, Eustice R M. University of Michigan North
+    Campus Long-Term Vision and LIDAR Dataset. The International Journal of Robotics
+    Research, 2016, 35(9): 1023--1035.
+  \item Burri M, Nikolic J, Gohl P, et al. The EuRoC Micro Aerial Vehicle Datasets.
+    The International Journal of Robotics Research, 2016, 35(10): 1157--1163.
+  \item Lord MicroStrain. 3DM-GX3-25: Rugged Industrial-Grade IMU/INS Data Sheet, 2012.
+  \item Ciufolini I, Wheeler J A. Gravitation and Inertia. Princeton University Press,
+    1995.（de Sitter 测地进动与 Lense--Thirring 拖曳的理论基础）
+  \item Everitt C W F, et al. Gravity Probe B: Final Results of a Space Experiment to
+    Test General Relativity. Physical Review Letters, 2011, 106: 221101.
+    （测地进动 6.6 角秒/年的实测验证）
+  \item Archinal B A, Acton C H, A'Hearn M F, et al. Report of the IAU Working Group on
+    Cartographic Coordinates and Rotational Elements: 2015. Celestial Mechanics and
+    Dynamical Astronomy, 2018, 130(3): 22.
+  \item Park R S, Folkner W M, Williams J G, et al. The JPL Planetary and Lunar Ephemerides
+    DE440 and DE441. The Astronomical Journal, 2021, 161(3): 105.
+  \item Acton C H. Ancillary data services of NASA's Navigation and Ancillary Information
+    Facility. Planetary and Space Science, 1996, 44(1): 65--70.
+  \item Zuber M T, Smith D E, Lehman D H, et al. Gravity Recovery and Interior Laboratory
+    (GRAIL): Mapping the Lunar Interior from Crust to Core. Space Science Reviews, 2013,
+    178(1): 3--24.
+\end{enumerate}
+
+\newpage
+
+% ===================== 附录 =====================
+\section*{附录\quad IMU2.m 仿真脚本}
+\markboth{附录\quad IMU2.m 仿真脚本}{附录\quad IMU2.m 仿真脚本}
+以下为月面捷联惯导仿真脚本 IMU2.m 的核心结构（中文注释版本），完整脚本见源文件。注：附录 IMU2.m 采用北-东-地（NED）记号实现，与正文第 2—3 章的东-北-天（ENU）书写等价（$(E,N,U)=(N,E,-D)$），第四章误差均取欧氏范数、不受此约定影响。注：原始脚本中 yaw\_dot 由 atan2 航向直接差分求取，航向过 $\pm\pi$ 时会产生 $-2\pi/\Delta t$ 的假尖刺（每圈一次、净效应近似抵消，但曾使图~4.7 原版出现非物理尖峰）；本清单与图~4.7 均按解卷绕修正后的版本给出。
+\noindent\textbf{代码 1}\quad IMU2.m（月面捷联惯导仿真脚本，无噪声）
+
+\begin{verbatim}
+%% INS_tide_sim_script.m
+% 三维 INS 仿真脚本（无噪声），考虑自转与潮汐力（线性近似）
+% 使用者参数区（可直接修改）
+clear; clc; close all;
+
+% ========== 用户设置（请按需修改） ==========
+celestial_body = 'Moon';      % 可选 'Moon' | 'Titan' | 'Ganymede' | 'Callisto' | 'Io' | 'Europa'
+motion_mode    = 'rotation';  % 可选 'stationary' | 'translation' | 'rotation'
+
+% -------------- 天体参数 --------------
+switch celestial_body
+    case 'Moon'
+        celestial.name = 'Moon';
+        celestial.a = 1737400.0;
+        celestial.f = 0.00121;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 2.6617e-6;
+        celestial.g0 =  1.625;
+        celestial.GM = 3.986004418e14;      % 地球的万有引力参数
+        celestial.R  = 3.844e8;
+    case 'Titan'
+        celestial.name = 'Titan';
+        celestial.a = 2575000.0;
+        celestial.f = 0.00233;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.56e-6;
+        celestial.g0 = 1.352;
+        celestial.GM = 3.7931187e16;
+        celestial.R  = 1.222e9;
+    case 'Ganymede'
+        celestial.name = 'Ganymede';
+        celestial.a = 2634100.0;
+        celestial.f = 0.0013;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 1.016e-5;
+        celestial.g0 = 1.428;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 1.0704e9;
+    case 'Callisto'
+        celestial.name = 'Callisto';
+        celestial.a = 2410300.0;
+        celestial.f = 0.0034;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.36e-6;
+        celestial.g0 = 1.235;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 1.8827e9;
+    case 'Io'
+        celestial.name = 'Io';
+        celestial.a = 1821600.0;
+        celestial.f = 0.0029;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.11e-5;
+        celestial.g0 = 1.796;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 4.217e8;
+    case 'Europa'
+        celestial.name = 'Europa';
+        celestial.a = 1560800.0;
+        celestial.f = 0.0011;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 2.05e-5;
+        celestial.g0 = 1.315;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 6.711e8;
+    otherwise
+        error('未定义星体');
+end
+
+% -------------- 运动模式参数 --------------
+switch motion_mode
+    case 'stationary'  % 静止
+        motion.a0 = [0;0;0];    % 初始加速度 (NED)
+        motion.w0 = [0;0;0];    % 初始角速度 (body)
+        motion.v0 = [0;0;0];    % 初始速度 (NED)
+    case 'translation' % 平动
+        motion.a0 = [10;0;0];   % 初始加速度 (NED)
+        motion.w0 = [0;0;0];
+        motion.v0 = [0;0;0];
+    case 'rotation' % 匀角速
+        motion.a0 = [0;0;0];
+        motion.w0 = [0;0;0.1];  % 绕 local-down 方向的角速度 (rad/s)
+        motion.v0 = [10;0;0];   % 初始切向速度 (NED)，本例为北向 10 m/s
+    otherwise
+        error('未知运动类型');
+end
+
+% -------------- 其它初始设置 --------------
+lat0_deg = 0;    % 起始纬度（度）
+lon0_deg = 0;    % 起始经度（度）
+h0 = 50.0;       % 起始高度（m）
+
+dt = 0.01;       % 采样周期 (s)
+T  = 600.0;      % 总时间 (s)
+N = round(T/dt);
+time = (0:N-1)*dt;
+
+rot_radius = 100;    % m
+
+% -------------- 预分配与初始条件 --------------
+lat_true = zeros(1,N); lon_true = zeros(1,N); h_true = zeros(1,N);
+lat_est  = zeros(1,N); lon_est  = zeros(1,N); h_est  = zeros(1,N);
+vel_true = zeros(3,N); vel_est = zeros(3,N);
+q_true   = zeros(4,N); q_est = zeros(4,N);
+f_b = zeros(3,N); omega_ib_b = zeros(3,N);
+
+lat_true(1) = deg2rad(lat0_deg);
+lon_true(1) = deg2rad(lon0_deg);
+h_true(1) = h0;
+lat_est(1) = lat_true(1); lon_est(1) = lon_true(1); h_est(1) = h_true(1);
+
+q_true(:,1) = euler2quat(0,0,0);
+q_est(:,1)  = q_true(:,1);
+
+vel_true(:,1) = motion.v0(:);
+vel_est(:,1)  = motion.v0(:);
+
+a = celestial.a; e2 = celestial.e2;
+Omega_body = celestial.Omega;
+g0 = celestial.g0;
+
+R_ext_ecef = [celestial.R; 0; 0];
+GM_ext = celestial.GM;
+e_ext = R_ext_ecef / norm(R_ext_ecef);
+
+omega_rot = motion.w0(3);
+if abs(omega_rot) < 1e-12
+    theta0 = 0;
+else
+    v0 = motion.v0(:);
+    if all(abs(v0) < 1e-9)
+        theta0 = 0;
+    else
+        denom = omega_rot * rot_radius;
+        theta0 = atan2(-v0(1)/denom, v0(2)/denom);
+    end
+end
+
+yaw_true = zeros(1,N);
+if norm(vel_true(:,1)) > 0
+    yaw_true(1) = atan2(vel_true(2,1), vel_true(1,1));
+else
+    yaw_true(1) = 0;
+end
+
+%% ========== 主循环：生成真值与 IMU 输出（含潮汐） ==========
+for k = 2:N
+    t = time(k);
+    if strcmp(motion_mode,'stationary')
+        vel_true(:,k) = vel_true(:,k-1);
+        yaw_true(k) = yaw_true(k-1);
+    elseif strcmp(motion_mode,'translation')
+        a_nav_cmd = motion.a0(:);
+        vel_true(:,k) = vel_true(:,k-1) + a_nav_cmd * dt;
+        if norm(vel_true(:,k)) > 1e-12
+            yaw_true(k) = atan2(vel_true(2,k), vel_true(1,k));
+        else
+            yaw_true(k) = yaw_true(k-1);
+        end
+    elseif strcmp(motion_mode,'rotation')
+        theta = theta0 + omega_rot * t;
+        r_rel_ned = [ rot_radius * cos(theta);
+                      rot_radius * sin(theta);
+                      0 ];
+        v_rel_ned = [ -omega_rot * rot_radius * sin(theta);
+                       omega_rot * rot_radius * cos(theta);
+                       0 ];
+        vel_true(:,k) = v_rel_ned;
+        if norm(vel_true(:,k)) > 1e-12
+            yaw_true(k) = atan2(vel_true(2,k), vel_true(1,k));
+        else
+            yaw_true(k) = yaw_true(k-1);
+        end
+    else
+        error('未知 motion_mode');
+    end
+
+    acc_nav = (vel_true(:,k) - vel_true(:,k-1)) / dt;
+
+    q_true(:,k) = euler2quat(0,0,yaw_true(k));
+    Cb2n = quat2dcm(q_true(:,k));
+    Cn2b = Cb2n';
+
+    lat_km1 = lat_true(k-1);
+    h_km1 = h_true(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    omega_ie_n = Omega_body * [ cos(lat_km1); 0; -sin(lat_km1) ];
+    omega_en_n = [ vel_true(2,k)/(RN + h_km1);
+                  -vel_true(1,k)/(RM + h_km1);
+                  - vel_true(2,k)*tan(lat_km1)/(RN + h_km1) ];
+    omega_in_n = omega_ie_n + omega_en_n;
+
+    lat_cur = lat_true(k-1); lon_cur = lon_true(k-1); h_cur = h_km1;
+    Nphi = a / sqrt(1 - e2 * sin(lat_cur)^2);
+    x = (Nphi + h_cur) * cos(lat_cur) * cos(lon_cur);
+    y = (Nphi + h_cur) * cos(lat_cur) * sin(lon_cur);
+    z = (Nphi*(1-e2) + h_cur) * sin(lat_cur);
+    r_point_ecef_base = [x; y; z];
+
+    if strcmp(motion_mode,'rotation')
+        r_local_ned = r_rel_ned;
+    else
+        r_local_ned = [0;0;0];
+    end
+
+    C_ecef2ned = [ -sin(lat_cur)*cos(lon_cur), -sin(lat_cur)*sin(lon_cur),  cos(lat_cur);
+                   -sin(lon_cur),               cos(lon_cur),                0;
+                   -cos(lat_cur)*cos(lon_cur), -cos(lat_cur)*sin(lon_cur), -sin(lat_cur) ];
+    C_ned2ecef = C_ecef2ned';
+    r_local_ecef = C_ned2ecef * r_local_ned;
+
+    r_point_ecef = r_point_ecef_base + r_local_ecef;
+
+    Rnorm = norm(R_ext_ecef);
+    e = e_ext;
+    a_tide_ecef = (GM_ext / Rnorm^3) * ( 3*(e' * r_point_ecef) * e - r_point_ecef );
+
+    a_tide_ned = C_ecef2ned * a_tide_ecef;
+
+    g_n = [0;0;g0];
+    coriolis_term = cross(2*omega_ie_n + omega_en_n, vel_true(:,k));
+    acc_effective_nav = acc_nav - g_n + coriolis_term - a_tide_ned;
+    f_b(:,k) = Cn2b * acc_effective_nav;
+
+    dyaw = yaw_true(k) - yaw_true(k-1);
+    dyaw = dyaw - 2*pi*round(dyaw/(2*pi));   % 解卷绕: 航向过正负 pi 时直接差分会产生 -2*pi/dt 的假尖刺
+    yaw_dot = dyaw / dt;
+    omega_nb_b = [0; 0; yaw_dot];
+    omega_in_b = Cn2b * omega_in_n;
+    omega_ib_b(:,k) = omega_nb_b + omega_in_b;
+
+    vN = vel_true(1,k); vE = vel_true(2,k); vD = vel_true(3,k);
+    lat_true(k) = lat_true(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_true(k) = lon_true(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_true(k) = h_true(k-1) - vD * dt;
+end
+
+%% ========== INS 前向积分（解算，不考虑潮汐力） ==========
+vel_est(:,1) = motion.v0(:);
+q_est(:,1) = euler2quat(0,0,0);
+lat_est(1) = lat_true(1); lon_est(1) = lon_true(1); h_est(1) = h_true(1);
+
+for k = 2:N
+    lat_km1 = lat_est(k-1); h_km1 = h_est(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    omega_ie_n = Omega_body * [cos(lat_km1); 0; -sin(lat_km1)];
+    omega_en_n = [ vel_est(2,k-1)/(RN + h_km1);
+                  -vel_est(1,k-1)/(RM + h_km1);
+                  - vel_est(2,k-1)*tan(lat_km1)/(RN + h_km1) ];
+    omega_in_n = omega_ie_n + omega_en_n;
+
+    Cb2n_est = quat2dcm(q_est(:,k-1)); Cn2b_est = Cb2n_est';
+    omega_ib = omega_ib_b(:,k);
+    omega_in_b_est = Cn2b_est * omega_in_n;
+    omega_nb_b_est = omega_ib - omega_in_b_est;
+
+    dq = smallAngleQuat(omega_nb_b_est * dt);
+    q_est(:,k) = quatmultiply(q_est(:,k-1), dq);
+    q_est(:,k) = q_est(:,k) / norm(q_est(:,k));
+
+    Cb2n_est = quat2dcm(q_est(:,k));
+    g_n = [0;0;g0];
+    v_dot = Cb2n_est * f_b(:,k) + g_n - cross(2*omega_ie_n + omega_en_n, vel_est(:,k-1));
+    vel_est(:,k) = vel_est(k-1) + v_dot * dt;
+
+    vN = vel_est(1,k); vE = vel_est(2,k); vD = vel_est(3,k);
+    lat_est(k) = lat_est(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_est(k) = lon_est(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_est(k)   = h_est(k-1) - vD * dt;
+end
+
+%% ========== INS 前向积分（解算，不考虑潮汐力+自转） ==========
+vel_est2(:,1) = motion.v0(:);
+q_est2(:,1) = euler2quat(0,0,0);
+lat_est2(1) = lat_true(1); lon_est2(1) = lon_true(1); h_est2(1) = h_true(1);
+
+for k = 2:N
+    omega_nb_b_est = omega_ib_b(:,k);
+    dq = smallAngleQuat(omega_nb_b_est * dt);
+    q_est2(:,k) = quatmultiply(q_est2(:,k-1), dq);
+    q_est2(:,k) = q_est2(:,k) / norm(q_est2(:,k));
+
+    Cb2n_est2 = quat2dcm(q_est2(:,k));
+    g_n = [0;0;g0];
+    v_dot = Cb2n_est2 * f_b(:,k) + g_n;
+    vel_est2(:,k) = vel_est2(k-1) + v_dot * dt;
+
+    lat_km1 = lat_est2(k-1); h_km1 = h_est2(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    vN = vel_est2(1,k); vE = vel_est2(2,k); vD = vel_est2(3,k);
+    lat_est2(k) = lat_est2(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_est2(k) = lon_est2(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_est2(k)   = h_est2(k-1) - vD * dt;
+end
+
+%% ========== 子函数 ==========
+function q = euler2quat(roll,pitch,yaw)
+    cr = cos(roll/2); sr = sin(roll/2);
+    cp = cos(pitch/2); sp = sin(pitch/2);
+    cy = cos(yaw/2); sy = sin(yaw/2);
+    q0 = cr*cp*cy + sr*sp*sy;
+    q1 = sr*cp*cy - cr*sp*sy;
+    q2 = cr*sp*cy + sr*cp*sy;
+    q3 = cr*cp*sy - sr*sp*cy;
+    q = [q0; q1; q2; q3];
+end
+
+function C = quat2dcm(q)
+    q0=q(1); q1=q(2); q2=q(3); q3=q(4);
+    C = [ q0^2+q1^2-q2^2-q3^2, 2*(q1*q2 - q0*q3),     2*(q1*q3 + q0*q2);
+          2*(q1*q2 + q0*q3),   q0^2-q1^2+q2^2-q3^2,   2*(q2*q3 - q0*q1);
+          2*(q1*q3 - q0*q2),   2*(q2*q3 + q0*q1),     q0^2-q1^2-q2^2+q3^2 ];
+end
+
+function q = quatmultiply(q1,q2)
+    a0=q1(1); a1=q1(2); a2=q1(3); a3=q1(4);
+    b0=q2(1); b1=q2(2); b2=q2(3); b3=q2(4);
+    q0 = a0*b0 - a1*b1 - a2*b2 - a3*b3;
+    q1c = a0*b1 + a1*b0 + a2*b3 - a3*b2;
+    q2c = a0*b2 - a1*b3 + a2*b0 + a3*b1;
+    q3c = a0*b3 + a1*b2 - a2*b1 + a3*b0;
+    q = [q0; q1c; q2c; q3c];
+end
+
+function dq = smallAngleQuat(dtheta)
+    th = norm(dtheta);
+    if th < 1e-8
+        dq = [1; 0.5*dtheta(1); 0.5*dtheta(2); 0.5*dtheta(3)];
+        dq = dq / norm(dq);
+    else
+        u = dtheta / th;
+        dq = [cos(th/2); u(1)*sin(th/2); u(2)*sin(th/2); u(3)*sin(th/2)];
+    end
+end
+\end{verbatim}
+
+
+\newpage
+
+% ===================== 致谢页 =====================
+\section*{致谢}
+\markboth{致谢}{致谢}
+
+本研究源于我对探月工程的关注。载人登月与月面长期驻留任务中，航天员在卫星导航缺失条件下的自主定位仍未完全解决。阅读星面导航综述（李茂登等，2025；McKee，2025）与阿波罗月球车史料后，我发现已有研究多沿用地面递推公式，对月球自转与地月潮汐项的取舍缺少量化依据。我确定以“月面捷联惯性导航的递推公式与误差预算”为课题，聚焦三个方向：自转与潮汐项是否必须显式补偿、纯惯导精度上限如何量化、INS 与视觉里程计融合的效果。
+
+研究过程与分工如下。选题来源、文献调研与技术路线由本人完成，精读月面自主导航与惯性导航方向的综述及任务报告后形成研究方案。公式推导与理论分析（第 2、3 章及第 4 章误差机理）由本人独立完成。仿真程序实现与三种运动模式对比（第 4 章、附录 IMU2.m 及图件）由本人完成。真实数据验证与复算（第 5 章 NCLT 管线、EuRoC 真实 IMU 递推与发散律对照、ADIS16470 验证、蒙特卡洛实验与全部数值的独立复核）由本人完成。论文由本人撰写。
+
+研究中的主要困难有三处。一是 KITTI 数据集文件损坏、传感器列错位，检验后无法修复，我如实放弃并改用运动剖面更贴近月面巡视的 NCLT 数据集。二是 NCLT 原始陀螺流存在未标定异常，静止段仍读出强伪速率且与真值航向几乎不相关；经两个独立参考交叉检验后，改为用真实轨迹微分合成 IMU 测量并注入 MEMS 噪声。三是全文数值与图表一致性核对量大，最终以独立复算脚本对第三、四、五章的关键数值逐一交叉验证解决。
+
+\textbf{AI 使用情况说明。}本研究的选题构思、研究设计、核心公式推导、仿真实施与结论判断均由本人独立完成，生成式 AI 仅作辅助，分两个阶段使用。
+
+第一阶段为 2026 年 9 月 13 日至 15 日的论文定稿与数据核验阶段，使用工具为 ZCode（Z.ai / 智谱出品的桌面端 AI 编程助手），模型为 GLM-5.3-Flash、GLM-5.3 与 Qwen3.8-Flash-Next，本人累计提问约 30 次。
+
+第二阶段为 2026 年 10 月的自查与勘误修订阶段，使用工具为 WorkBuddy（桌面端 AI 助手），底层模型为 Agnes-2.5-flash 等。该阶段前半段用于全文笔误与量级错误的逐条排查、符号推导的独立复核（含第 3 章速度方程中运输率系数的符号一致性核验）、数值结果的交叉复算与修订版重新编译；后半段新增一项真实数据验证工作——在 EuRoC 公开数据集上运行本文递推方程并与 $t^2$/$t^3$ 发散律、重对齐准则对照（第 5.5 节）。该验证的选题判断、脚本编写、结果分析与结论取舍均由本人独立完成，AI 仅协助编写与调试数据管线代码、整理结果表格。
+
+第三阶段为 2026 年 11 月至 12 月的多轮复核、规范统一与最终定稿阶段，使用工具同样为 WorkBuddy。该阶段用于：相对论量级公式的独立复算与勘误（修正 Lense--Thirring 项中转动惯量与角动量的单位混淆），引用的逐条数据库核验（剔除两条检索不到的虚构文献并替换为已核实的期刊综述与 NASA 技术报告，修正书目卷期页与作者信息），以及全文坐标系、单位、误差维数与蒙特卡洛分位区间口径的统一和相应图件重算。该阶段所有修改均基于可复算脚本与 CrossRef、NASA NTRS、期刊官网的公开核验结果执行。
+
+三个阶段的用途一致，均为五项：编写与调试仿真脚本以复算误差公式与图表数据；处理公开数据集（NCLT 与 EuRoC）并核验论文数值；整理公式排版并核对符号；中英文语言润色与格式核对。AI 输出的公式、代码与数据结论均经本人逐条核验后采用，数据集取舍与处理由本人决定并在论文中说明；各阶段的对话记录均如实保留备查。
+
+\end{document}

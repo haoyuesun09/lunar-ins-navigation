@@ -1,0 +1,2784 @@
+% ============================================================
+% Lunar-Surface Strapdown Inertial Navigation: Recursion Formulas and Error Budget
+% --- English edition prepared for submission to the
+%     Rose-Hulman Undergraduate Mathematics Journal (RHUMJ)
+% Translated from the Chinese edition (v8, 59 pp.).
+% Compile: xelatex main_en.tex   (run 2-3 times for cross references)
+% ============================================================
+\documentclass[12pt, a4paper]{article}
+
+% -------------------- packages --------------------
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{setspace}
+\usepackage{fontspec}
+\usepackage[hidelinks]{hyperref}
+
+% -------------------- layout --------------------
+\geometry{top=2.5cm, bottom=2.5cm, left=2.8cm, right=2.8cm}
+\onehalfspacing
+\setlength{\parindent}{2em}
+\captionsetup{font=small, skip=4pt}
+\setmainfont{Times New Roman}
+
+% -------------------- per-section numbering of figures/tables --------------------
+\makeatletter
+\@addtoreset{figure}{section}
+\@addtoreset{table}{section}
+\makeatother
+\renewcommand{\thefigure}{\arabic{section}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{section}.\arabic{table}}
+
+% -------------------- figure path --------------------
+\graphicspath{{figures_en/}}
+
+% -------------------- appendix code style --------------------
+\lstset{
+  basicstyle = \ttfamily\small,
+  breaklines = true,
+  frame = single,
+  numbers = left,
+  numberstyle = \tiny,
+  tabsize = 4,
+  captionpos = t,
+}
+
+% -------------------- convenient macros --------------------
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\ie}{\emph{i.e.}}
+\newcommand{\eg}{\emph{e.g.}}
+
+% ============================================================
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\LARGE\bfseries Lunar-Surface Strapdown Inertial Navigation:\\[0.3cm]
+   Recursion Formulas and Error Budget}\\[0.5cm]
+  {\large Under Lunar Rotation, Earth-Induced Tides, and INS--VO Fusion}\\[1.4cm]
+
+  {\large Jude Sun (Haoyue Sun)}\\[0.3cm]
+  {\normalsize Beijing No.\ 101 Middle School, Beijing, China}\\[0.2cm]
+  {\normalsize \texttt{haoyuesun09@outlook.com}}\\[1.8cm]
+
+  {\large\bfseries Abstract}\\[0.4cm]
+  \begingroup\leftskip=0pt \rightskip=0pt \parfillskip=0pt plus 1fil \parindent=2em\relax
+  \begin{spacing}{1.5}
+  With China's lunar exploration program entering the crewed landing and long-term
+  surface habitation phase, autonomous lunar-surface navigation has become one of the
+  key technologies supporting scientific operations, sampling-point registration, and
+  equipment deployment. GNSS signals are unavailable on the lunar far side, short-range
+  lunar communication has limited coverage, and visual navigation is computationally
+  demanding, so strapdown inertial navigation (SINS) based on an inertial measurement
+  unit (IMU) is the most feasible route to autonomous lunar-surface positioning. Unlike
+  Earth, the Moon's orbital angular velocity is one order of magnitude larger relative
+  to the surface gravity budget, and the tidal acceleration produced by the Earth's
+  gravity on the lunar surface cannot be neglected; transplanting terrestrial recursion
+  formulas directly therefore introduces systematic errors. The work of this paper
+  comprises three parts.
+
+  First, under the selenocentric inertial frame we derive explicitly the attitude,
+  velocity and position recursion formulas that account for lunar rotation and the
+  Earth--Moon tidal acceleration, and from them construct a ``bias--error-budget--
+  realignment-cadence'' two-dimensional design chart that converts the $t^{2}$ and
+  $t^{3}$ error laws into hard indices directly usable in mission planning: taking the
+  ADIS16470 as an example, holding the error within 100\,m requires realignment roughly
+  every 3.5\,min, whereas navigation-grade devices can relax this to tens of minutes.
+  The formulation is parameterised and therefore transferable to tidally locked or
+  slowly rotating bodies such as Titan, Europa, Ganymede, Callisto and Io.
+
+  Second, forward integration is compared over three motion modes---stationary,
+  uniformly accelerated translation and uniform circular motion---to isolate the error
+  contributed by the rotation and tidal terms. This comparison deliberately injects no
+  sensor noise and no bias, so the figures reported are \textbf{methodological errors}:
+  the error floor due solely to which terms the recursion retains, \emph{not} the total
+  positioning error achievable on the lunar surface. In the three modes the
+  uncompensated-rotation 600\,s end-point error reaches 155.8\,m (stationary),
+  $8.7\times10^{5}$\,m (translation) and 172.6\,m (circular) respectively; the
+  translation figure is the largest because sustained acceleration couples with the
+  rotation term, and it is a term-truncation error under idealised (noise-free,
+  bias-free) conditions, not a prediction of total mission error. The tidal term
+  contributes at the meter level and must still be retained for kilometer-scale
+  missions. Total errors including device bias and noise are given in Section~5, where
+  Monte-Carlo runs over 20 random seeds provide error envelopes given by 95\% percentile bands (2.5th--97.5th empirical percentiles); the total error budget is decomposed and cross-referenced in
+  Table~\ref{tab:errbudget-decomp}.
+
+  Third, a 5- to 15-state error-state Kalman filter (ESKF) is used to fuse visual
+  odometry, suppressing the divergent error back to the sub-meter level, and we keep the
+  sources of confidence distinct: the effectiveness of the fusion algorithm is
+  supported by real terrestrial trajectory data (NCLT, 1.55\,h, 6.5\,km, repeated over
+  8 seeds, steady-state fused error about 1--3\,m), whereas the implementation of the
+  recursion itself and the $t^{2}$/$t^{3}$ divergence laws, together with the
+  realignment criterion, are closed independently on real hardware---the EuRoC
+  ADIS16448 IMU with Leica/Vicon ground truth ($t^{3}$ law within 0.2--3.8\%,
+  realignment criterion within 7\%)---and the conclusions specific to lunar rotation
+  and tides rest on order-of-magnitude analysis and analytic derivation.
+
+  A relativistic order-of-magnitude analysis delimits the regime in which ``the
+  mechanical recursion may neglect relativistic terms while timing and ranging channels
+  must compensate for them'', which agrees with LunaNet engineering practice. All
+  formulas, numbers and figures are reproducible from the accompanying scripts, and may
+  serve as a reference for lunar mobility platforms, planetary rovers and crewed lunar
+  navigation system design.
+  \end{spacing}
+
+  \vspace{0.4cm}
+  {\bfseries Keywords:} lunar-surface inertial navigation; tidal acceleration;
+  strapdown integration; rotation compensation; error analysis; MATLAB simulation
+  \endgroup
+\end{titlepage}
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+% ===================== CHAPTER 1 =====================
+\section{Introduction}
+
+\subsection{Background and Motivation}
+China's lunar exploration program, launched in 2004, has advanced through the three
+stages of orbiting, landing and sample return: Chang'e-1 completed lunar orbital
+reconnaissance, Chang'e-5 returned surface samples, and Chang'e-4 achieved the first
+soft landing on the lunar far side \cite{cnsa2019}. The next step is a crewed landing.
+The adopted architecture uses separate launches followed by lunar-orbit rendezvous: a
+Long March 10 vehicle places the Mengzhou crewed spacecraft and the Lanyue lander into
+space separately, the two dock in lunar orbit, and the astronauts then transfer to the
+lander for descent. This phase must validate key technologies such as helium-3 resource
+prospecting and long-duration surface habitation, and it lays the groundwork for the
+International Lunar Research Station planned for the 2030s.
+
+A person standing on the Moon needs to know where they are at all times---scientific
+sampling and equipment deployment both require sampling points to be registered
+accurately. Every conventional means fails on the lunar surface. GNSS signals attenuate
+severely over the Earth--Moon distance and are completely unavailable on the far side,
+where rugged terrain adds further shadowing. Visual navigation is feasible in principle
+but onboard computing power is scarce and real-time performance is hard to guarantee.
+Short-range links such as Wi-Fi and Bluetooth cover too little area to support
+wide-area operations. By contrast, a strapdown inertial navigation system (SINS), which
+propagates its own solution from an inertial measurement unit (IMU) and depends on no
+external signal, is the most realistic route to lunar-surface positioning.
+
+The order-of-magnitude relationships, however, are not the same on the Moon as on
+Earth. The Moon's orbital angular velocity is about 13.4 times that of Earth's orbital
+motion, and the relative magnitudes of the rotational and orbital centripetal
+accelerations are reversed with respect to the terrestrial case. Carrying terrestrial
+recursion formulas over to the Moon unchanged therefore introduces systematic errors
+that cannot be ignored. Which terms may be dropped and which must be compensated
+explicitly has to be recomputed from scratch.
+
+Methodological error is only one side of the problem. On the engineering-feasibility
+side, real missions such as Artemis, CLPS and VIPER all list autonomous lunar-surface
+navigation as a critical capability, and three difficulties recur throughout the
+literature \cite{mckee2025}. The first is the ``Lost-on-the-Moon'' initial alignment
+problem: with no GPS, no magnetic field, and gravity only one sixth of Earth's, how does
+one initialise the state estimate of a rover or lander from an IMU and limited external
+observations alone. The second is that pure inertial navigation diverges cubically in
+time because of gyro bias, so periodic realignment against a sun sensor or star sensor
+is mandatory, and the realignment frequency is set directly by the trade-off between
+the concept of operations (ConOps) and the gyro drift rate. The third is that wheel
+odometry fails when wheels slip in the regolith, so visual odometry (VO) is needed as a
+backup to bound the drift. We structure this paper around these three problems: we first
+establish explicit recursion formulas in the selenocentric inertial frame, then quantify
+the accuracy ceiling of pure inertial navigation, and finally test by simulation whether
+INS--VO fusion can pull the error back to the sub-meter level, thereby supplying an
+error budget for the initial-alignment and realignment strategy of lunar platforms.
+Existing surveys of lunar navigation \cite{limaodeng2025,mckee2025} tend to enumerate
+candidate techniques horizontally. What we attempt here is a vertical chain: lunar ENU
+recursion formulas with a tidal term $\to$ a pure-inertial accuracy ceiling anchored by
+the $t^{2}$/$t^{3}$ laws $\to$ a two-dimensional device--error--realignment-cadence
+design chart $\to$ an INS--VO fusion performance band calibrated on real trajectories
+and multiple Monte-Carlo seeds. Every link of this chain is computable and
+reproducible, and each can be taken directly into mission design. Wherever we state a
+conclusion, we record whether it comes from an independent recomputation of measured
+data or from modelling and derivation.
+
+To make the increment over existing work concrete, Table~\ref{tab:sota} compares this
+paper with representative references along six dimensions.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparison of the present work with representative prior work}
+  \label{tab:sota}
+  \footnotesize
+\begin{tabular}{lccccc}
+    \toprule
+    Work & Rot.\ \& tide & Dev.\ $\to$ realign.\ & Real-data & Relativ.\ & Multi-body \\
+      & explicit & design chart & INS--VO (MC) & boundary & extension \\
+    \midrule
+    Li \emph{et al.}, 2025 & No & No & No & --- & No \\
+    McKee, 2025 & No & Qualit.\ & No & --- & No \\
+    Smith \& Mastin, 1973 & No & No & No & --- & No \\
+    \textbf{This paper} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes (8/20 s.)}
+      & \textbf{Yes} & \textbf{Yes} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Fundamentals of Inertial Navigation}
+An inertial measurement unit (IMU) is the core sensing device of an inertial navigation
+system (INS). It consists of accelerometers and gyroscopes: the former measure the
+specific force (that is, the non-gravitational linear acceleration) along three body
+axes, the latter measure the angular rate about those axes, and together they supply the
+raw motion quantities for the subsequent mechanisation \cite{woodman2007}. Over the past
+two decades IMUs have shrunk and dropped in price to the point where they now appear in
+a wide range of everyday devices.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig1-1_IMU.png}
+  \caption{A strapdown inertial attitude sensor (Beijing Aopuke TM200)}
+  \label{fig:imu}
+\end{figure}
+
+The smartphone is the most familiar example. Automatic screen rotation and
+wrist-driven game viewpoints both come from the gyroscope; step counting and indoor
+localisation come from accelerometer readings combined with algorithms, and are
+especially useful inside buildings where GPS is weak. In cars, the IMU works with the
+electronic stability program (ESP) to track roll and pitch in real time, adjusting brake
+torque the moment understeer or oversteer appears, which measurably improves handling
+stability. Consumer drone hovering and attitude control, the path correction of robotic
+vacuum cleaners, and head-motion tracking in VR/AR headsets all depend on the IMU as
+well. It has become an indispensable sensing unit in intelligent consumer devices.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig1-2_VR.png}
+  \caption{The yaw, pitch and roll axes of a VR headset, tracked by its inertial
+    sensors}
+  \label{fig:vr}
+\end{figure}
+
+\subsection{Prior Work on Lunar-Surface Inertial Navigation}
+Lunar-surface navigation during Apollo followed a hybrid route of inertial sensing plus
+dead reckoning. Constrained by the technology of the day, that system did not pursue
+absolute positioning; it had a single goal, namely to let the astronauts return safely
+to within a few kilometers of the Lunar Module (LM). Given the resources available, it
+was the best solution attainable at the time.
+
+The Lunar Roving Vehicle (LRV) carried two kinds of sensors: a gyroscopic heading
+reference system, and rotary encoders---odometers---on each of the four wheels. The
+former integrates angular rate to obtain heading change; the latter multiplies wheel
+revolutions by a known circumference to obtain distance travelled. Combining the two
+continuously updates the rover's position relative to its initial pose, usually taken
+with the LM as origin. The computed bearing and straight-line distance were displayed
+directly on the console so the astronauts could decide where to drive next.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\textwidth]{fig1-3_LRV.png}
+  \caption{The Lunar Roving Vehicle (LRV), first used on Apollo 15}
+  \label{fig:lrv}
+\end{figure}
+
+This scheme has two error sources: the intrinsic drift of the gyroscope and wheel slip
+in the regolith. Initial heading alignment was accomplished on the lunar surface itself
+using a simple Sun Shadow Device and the vehicle attitude indicators, aligning the
+directional gyro to lunar north to a display resolution of $\pm1^{\circ}$. During a
+traverse the system performed autonomous dead reckoning from the directional gyro and
+four wheel odometers, continuously displaying the direction and range back to the Lunar
+Module \cite{smithmastin1973}.
+
+It was therefore a largely autonomous relative-navigation system requiring almost no
+ground intervention: the numbers of navigation updates during Apollo 15, 16 and 17 were
+only 1, 0 and 0 respectively. Post-mission evaluation \cite{smithmastin1973} (NASA TN
+D-7469, Table~18) showed that its accuracy was far better than specified: navigation
+closure errors were $<200$\,m, $0$\,m and $0$\,m, maximum position errors were $<300$\,m,
+$<100$\,m and $<100$\,m, and both gyro drift and gyro misalignment stayed within
+$1^{\circ}$ over the missions. More importantly, it established the paradigm of
+``dead reckoning plus rare external calibration'', which later Mars rovers and
+new-generation lunar probes have largely followed.
+
+Inertial navigation for planetary surfaces has attracted renewed attention in recent
+years. The reviews of Li \emph{et al.} \cite{limaodeng2025} and McKee \cite{mckee2025}
+systematically organise the techniques for autonomous localisation, hazard detection
+and path planning in planetary landing and surface-roaming missions, and underline the
+need for autonomous positioning when communications or external navigation support are
+unavailable. We go one level deeper into the pure-inertial recursion itself: we re-derive
+the coupling of the Moon's orbital and rotational motion in the selenocentric inertial
+frame, and we give an explicit vector form for the tidal acceleration together with its
+compensation.
+
+McKee \cite{mckee2025} groups the practical difficulties of rover navigation into
+three. First, gyro drift demands periodic realignment against a sun sensor or star
+sensor (Apollo's LRV used the Sun Shadow Device; VIPER uses a zenith star sensor
+instead), and how often realignment is needed depends on the trade-off between ConOps
+and gyro drift rate. Second, wheel odometry accumulates distance error through slip on
+the regolith, so all current Mars rovers (MER, Curiosity, Perseverance) back this
+``old-fashioned'' odometry with visual odometry. Third, the Ingenuity helicopter ran
+into VO failure caused by visually bland terrain, showing that purely visual solutions
+degrade under the extreme illumination of the lunar south pole. Section~5 of this
+paper---the accuracy ceiling and the INS--VO fusion simulation---is a quantitative
+answer to this ``drift--realignment--backup'' chain.
+
+\subsection{Contributions and Organisation}
+The main contributions and the organisation of the paper are as follows.
+\begin{enumerate}
+  \item[(1)] We systematise the physical parameters of the Earth--Moon system and give
+    complete coordinate-frame definitions (selenocentric inertial frame $i$,
+    selenocentric rotating frame $r$, selenocentric celestial frame $c$, lunar-fixed
+    frame $f$, navigation frame $n$, body frame $b$), and we quantify the
+    order-of-magnitude differences between Earth and Moon in rotation rate, orbital
+    rate and centripetal acceleration, as the basis for the later error analysis;
+  \item[(2)] We derive the strapdown inertial recursion formulas that account for lunar
+    rotation and the Earth--Moon tidal acceleration in the selenocentric inertial frame,
+    giving the complete mathematical statements of the attitude, velocity and position
+    update equations, together with the explicit vector form of the Earth tidal
+    acceleration in the selenocentric frame;
+  \item[(3)] We implement in MATLAB a pure-inertial forward-integration simulation over
+    three typical motion modes---stationary, uniformly accelerated translation and
+    uniform circular motion---and compare the end-point position error and error
+    evolution of three mechanisation strategies (``full formulas'', ``orbital term
+    neglected'', ``orbital and rotation terms neglected''), quantifying the error
+    contribution of the rotation and orbital terms in lunar inertial navigation;
+  \item[(4)] We extend the formulation to other solar-system satellites that are
+    tidally locked or slowly rotating (Titan, Europa, Ganymede, Callisto, Io) and
+    discuss its generality;
+  \item[(5)] Using the nominal parameters of a real industrial/space-grade IMU (Analog
+    Devices ADIS16470: gyro bias $8^{\circ}/\mathrm{h}$, accelerometer bias
+    $13\,\mu\mathrm{g}$) together with published mission error budgets (Apollo LRV's
+    9.5\,km traverse, Ingenuity's 90\,s flight, the roughly 125\,m lunar-surface scale
+    quoted in the surveys \cite{mckee2025,smithmastin1973}), we cross-validate the pure-inertial accuracy ceiling and the
+    INS--VO fusion conclusions of Section~5, and we give a quantitative design criterion
+    for the realignment cadence needed to hold pure-inertial error inside a target bound.
+\end{enumerate}
+
+\newpage
+
+% ===================== CHAPTER 2 =====================
+\section{Physical Parameters of the Earth--Moon System and Definition of Frames}
+
+\subsection{Basic Physical Parameters}
+The Earth and the Moon form a dynamically mature gravitationally bound system whose
+physical parameters and orbital characteristics obey well-defined quantitative
+relations. As the dominant body, the Earth has mass $M_e=5.9722\times10^{24}$\,kg and
+mean radius $R_e=6371$\,km, a terrestrial planet of the inner solar system. The Moon has
+mass $M_m=7.342\times10^{22}$\,kg, about 1/81.3 of the Earth's, and mean radius
+$R_m=1737.4$\,km; it is a natural satellite without a significant atmosphere or a global
+magnetic field.
+
+The Moon's orbit around the Earth is an ellipse with one focus at the barycentre of the
+Earth--Moon system; because the Earth's mass dominates, that barycentre lies inside the
+Earth. The semi-major axis is $a=384399$\,km and the eccentricity is $e=0.0549$, so the
+Earth--Moon distance varies between perigee (about 363000\,km) and apogee (about
+405000\,km), with an orbital period (sidereal month) of
+$T_{\rm orb}=27.321661$~days. The defining feature of this system is that the Moon is in
+exact tidal lock: its rotation period equals its orbital period,
+$T_{\rm rot}=T_{\rm orb}$, so the same hemisphere always faces the Earth. This is the
+result of long-term tidal interaction---the torque exerted by the Earth's gravity on the
+tidal bulge it raises in the Moon dissipates rotational energy until the spin rate
+synchronises with the orbital rate \cite{tidallock}. Tidal locking is common among solar-system
+satellites: the Galilean moons are locked, as is the mutually locked Pluto--Charon pair,
+while Mercury occupies the more complex 3:2 spin--orbit resonance.
+
+The Moon's rotational attitude is further set by the tilt of its spin axis, which makes
+an angle of about $6.68^{\circ}$ with the normal to the orbital plane. Together with
+orbital eccentricity and perturbations, this tilt produces libration, allowing an
+Earth-based observer to see slightly more than half (about 59\%) of the lunar surface.
+Perturbations from other bodies are small and are not considered here.
+
+\paragraph{Rotation model, frame conventions, and what is neglected.}
+The frame $i$ used throughout is a \emph{quasi-inertial} selenocentric frame: its
+origin follows the Moon's centre of mass but its axes do not rotate with the lunar
+orbit---analogous in spirit to a selenocentric J2000-type frame, implemented here at
+the level of a non-precessing idealisation. The lunar spin model is likewise
+idealised: we use the mean (Cassini) rotation at $\Omega_{\rm rot}$ plus the constant
+$6.68^{\circ}$ spin-axis tilt, i.e.\ the IAU mean-rotation model \cite{archinal2018} of the kind
+underlying standard ephemeris conventions; the \emph{physical librations} (forced
+longitude libration amplitude $\sim0.03^{\circ}$ and the latitude libration wobble of
+amplitude $\sim0.13^{\circ}$ at the dominant 27.3-day/206-day periods, plus free
+librations below the milli-arcsecond level) are \emph{neglected}. Their effect on this
+paper's recursion enters only through a bounded modulation of $\Omega_{\rm rot}$ and
+of the tidal direction: a $0.03^{\circ}$ ($5.2\times10^{-4}$\,rad) longitude libration
+over its 27.55-day period gives a peak equivalent rate perturbation of about
+$1.4\times10^{-9}$\,rad/s---about 4.5 orders of magnitude below the gyro bias of the
+weakest device grade in Table~\ref{tab:ceiling} ($10^{\circ}$/h, $\approx4.8\times10^{-5}$\,rad/s).
+Secular spin-axis orientation changes are limited to the 18.6-year precession at
+$1.07\times10^{-8}$\,rad/s (bounded in \S 3.1). Both are absorbed as higher-order
+remainders of the mean-rotation model (i.e. $\boldsymbol{\omega}_{ic}^n\approx\mathbf{0}$).
+A full JPL-ephemeris (DE-series \cite{park2021}) rotation with physical librations, as used in
+mission-grade toolkits (SPICE \cite{acton1996}), would change the retained terms' \emph{values} by a
+relative factor of about $5\times10^{-4}$ ($1.4\times10^{-9}/\Omega_{\rm rot}$) but not the structure
+of the recursion; adopting it is listed as future work in \S\ref{sec:limits}. The recursion and error-analysis equations
+are written entirely in the five frames $\{i, c, f, n, b\}$ of \S 2.3. The co-rotating
+$r$ frame listed in \S 2.3 (2) ($X_r$ toward the instantaneous Moon-to-Earth direction,
+$Z_r$ normal to the orbital plane) is only orbital background and is not used in the
+recursion---its physical role and axes differ from those of the lunar-fixed $f$ frame.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig2-1_diyue.png}
+  \caption{Schematic of the Earth--Moon geometry, showing the Earth--Moon line, the
+    orbital plane, the rotation vector and the $6.68^{\circ}$ spin-axis tilt}
+  \label{fig:diyue}
+\end{figure}
+
+\subsection{Order-of-Magnitude Comparison of Angular Velocities}
+To make the difference in rotation and orbital magnitudes concrete, we list the key
+physical parameters in Table~\ref{tab:compare}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Order-of-magnitude comparison of Earth and Moon angular velocities and
+    centripetal accelerations}
+  \label{tab:compare}
+  \begin{tabular}{ccc}
+    \toprule
+    Quantity & Earth & Moon \\
+    \midrule
+    Rotation rate (rad/s)                 & $7.292\times10^{-5}$ & $2.662\times10^{-6}$ \\
+    Rotational centripetal acc.\ ($\mathrm{m/s^2}$) & $\approx 0.034$      & $\approx 1.2\times10^{-5}$ \\
+    Orbital rate (rad/s)                   & $1.991\times10^{-7}$ & $2.662\times10^{-6}$ \\
+    Orbital centripetal acc.\ ($\mathrm{m/s^2}$)    & $\approx 0.0059$     & $\approx 0.0027$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:compare} exposes the key magnitudes: Earth rotates more than one order of
+magnitude faster than the Moon, while the Moon's orbital rate is about one order of
+magnitude larger than Earth's. This inverted relationship is exactly the crux of the
+problem---terrestrial inertial navigation may safely neglect the orbital term, but the
+same shortcut cannot be carried over to the Moon: the contributions of the orbital
+(tidal) term and the rotation term must each be reassessed, and quantitative answers
+must come from derivation and simulation.
+
+We also emphasise that, viewed in the selenocentric celestial frame $c$, lunar rotation
+gives every point of the surface an angular velocity
+$\Omega_{\rm rot}\approx2.662\times10^{-6}$\,rad/s relative to the selenocentric inertial
+frame $i$. This differs from the Earth's rotation rate
+$\omega_{ie}\approx7.292\times10^{-5}$\,rad/s by only about a factor of 27---far from the
+roughly 366-fold disparity between Earth's rotation rate and its orbital rate. In other
+words, the ``rotation term'' in lunar-surface inertial navigation is not something that
+may be neglected by default; it should be retained explicitly in the equations and its
+influence quantified by simulation.
+
+\subsection{Definition of Coordinate Frames}
+Before position, attitude and motion can be stated unambiguously in the Earth--Moon
+system, the reference frames must be fixed. We list six frames below,
+in order from inertial to body-fixed; the recursion and error analyses use
+only $\{i,c,f,n,b\}$, while the co-rotating $r$ frame is included as orbital background.
+\begin{enumerate}
+  \item[(1)] \textbf{Selenocentric inertial frame ($i$).} The origin is at the Moon's
+    centre of mass. $Z_i$ is normal to the instantaneous orbital plane, positive by the
+    right-hand rule; $X_i$ lies in that plane and points toward the lunar apogee at the
+    epoch. This quasi-inertial frame describes the overall motion of a lunar-surface
+    vehicle in inertial space.
+  \item[(2)] \textbf{Selenocentric rotating frame ($r$).} Same origin as $i$; $Z_r$
+    coincides with $Z_i$; $X_r$ points along the instantaneous Moon-to-Earth direction.
+    The frame rotates about $Z$ at the orbital angular rate of the Earth--Moon system,
+    so the Earth and the Moon are relatively stationary in it---the natural frame for
+    libration points and low-energy transfers.
+  \item[(3)] \textbf{Selenocentric celestial frame ($c$).} The origin is the Moon's
+    centre of mass, the reference plane is the lunar equator, $Z_c$ coincides with the
+    lunar spin axis and is positive toward the lunar north pole, and $X_c$ points to the
+    mean ascending node.
+  \item[(4)] \textbf{Lunar-fixed frame ($f$).} The origin is rigidly attached to the
+    Moon's centre of mass. $Z_f$ coincides with the lunar spin axis, positive toward the
+    lunar north pole; $X_f$ lies in the lunar equatorial plane and points to the defined
+    prime meridian (longitude $0^{\circ}$). Rotating with the Moon, it is the ultimate
+    reference for surface positions, topography and landing-site coordinates.
+  \item[(5)] \textbf{Navigation frame ($n$).} We use the local geographic
+    East--North--Up (ENU) frame, which is usable for most lunar-surface navigation
+    applications away from the poles. The origin is the vehicle's centre of mass; $X_n$
+    points east, $Y_n$ north, and $Z_n$ along the local ellipsoid normal, upward.
+  \item[(6)] \textbf{Body frame ($b$).} Throughout this paper the body frame is the
+    forward--right--down (FRD) right-handed frame (identical to \texttt{IMU2.m}): $X_b$
+    forward along the longitudinal axis, $Y_b$ right along the lateral axis, $Z_b$ downward
+    ($X_b\times Y_b=Z_b$). Attitude Euler angles follow the Z--Y--X intrinsic sequence
+    (yaw $\psi$ about $Z_b$, pitch $\theta$ about $Y_b$, roll $\phi$ about $X_b$), with yaw
+    measured clockwise from north---consistent with $\psi=\mathrm{atan2}(v_E,v_N)$ and the
+    heading rate about $+Z_b$ in \texttt{IMU2.m}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.74\textwidth]{fig2-2_frames.png}
+  \caption{Geometric relation among the local-level navigation frame ($n$), the
+    planet-fixed frame ($f$) and the inertial frame ($i$) (illustrated on Earth;
+    corresponding here to the lunar frames $n$, $f$, $i$)}
+  \label{fig:frames}
+\end{figure}
+
+\newpage
+
+% ===================== CHAPTER 3 =====================
+\section{Recursion Formulas for Lunar-Surface SINS with Rotation and Earth--Moon Tides}
+
+Building on the frames defined in Section~2, we now construct the recursion formulas of
+a lunar-surface strapdown inertial navigation system. The full set consists of three
+tightly coupled parts---attitude update, velocity update and position update---whose
+essence is to integrate the specific force and angular rate measured by the IMU in
+real time so as to estimate the vehicle's attitude, velocity and position continuously
+in the chosen reference frame.
+
+\noindent\textit{Notation.} All formulas in this chapter are written in the
+East--North--Up (ENU) convention defined in \S 2.3. The reference implementation
+\texttt{IMU2.m} reproduced in the appendix follows the North--East--Down (NED) notation
+common in the strapdown literature (gravity $\mathbf{g}=[0,0,+g_0]$ positive along the
+down axis, lunar rotation written as
+$[\Omega_{\rm rot}\cos L,\,0,\,-\Omega_{\rm rot}\sin L]$, height update $\dot h=-v_D$).
+The two are the same equations under a permutation and sign change of axes (ENU and NED
+components are related by $(E,N,U)=(N,E,-D)$) and are physically identical; every
+Section~4 result is reported as the Euclidean norm of the position error and is
+therefore independent of this convention. For completeness, the full correspondence is
+
+\begin{table}[htbp]
+  \centering
+  \caption{ENU (text) $\leftrightarrow$ NED (\texttt{IMU2.m}) conventions}
+  \label{tab:enuned}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Quantity & ENU (this paper's text) & NED (\texttt{IMU2.m} appendix) \\
+    \midrule
+    Horizontal axes & $x=E$, $y=N$ & $x=N$, $y=E$ \\
+    Vertical axis & $U$, up positive & $D$, down positive \\
+    Gravity vector & $[0,0,-g_0]$ & $[0,0,+g_0]$ \\
+    Lunar rotation $\boldsymbol{\omega}_{cf}$ & $[0,\Omega\cos L,\Omega\sin L]$ &
+      $[\Omega\cos L,0,-\Omega\sin L]$ \\
+    Height update & $\dot h=v_U$ & $\dot h=-v_D$ \\
+    Position error norms & identical (Euclidean) & identical (Euclidean) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\paragraph{Unified notation, unit and metric conventions (applied in every section)}
+\begin{itemize}
+  \item[(i)] \textbf{Frames.} The analytic recursion (Section~3) is written in the ENU
+    geographic frame $n$; the Section~4 three-mode simulations and appendix \texttt{IMU2.m}
+    implement the same equations in the local NED horizontal frame with FRD body axes (an axis
+    permutation with identical Euclidean error norms). The 5-state EKFs of \S 5.2, 5.3, 5.6 and
+    \S 5.7 propagate two horizontal components (north/east) in the local level plane, whereas
+    the 15-state ESKF of \S 5.4 propagates full three-dimensional states. Code identifiers
+    \texttt{omega\_ie\_n} and \texttt{C\_ecef2ned} inherit terrestrial strapdown naming; in
+    lunar mode they hold the lunar rotation rate $\Omega_{\rm rot}$ and the
+    lunar-fixed-to-inertial rotation.
+  \item[(ii)] \textbf{Error dimension and metrics.} The position error in Section~4, in the
+    NCLT validation (\S 5.4) and in the EuRoC validation (\S 5.5) is the \textbf{3-D} Euclidean
+    position-error norm (the position component of the error state is $\delta\mathbf{p}$ and the
+    geometric position vector is $\mathbf{r}$); the planar 5-state EKF simulations of \S 5.2,
+    5.3, 5.6 and \S 5.7 observe only horizontal position, so their ``position error'' is the
+    \textbf{2-D horizontal} error magnitude $\sqrt{\delta p_N^2+\delta p_E^2}$. ``End-point
+    error'' in every table denotes that error at $t=T$, and ``RMS'' denotes the root-mean-square
+    of the error magnitude over the whole simulation,
+    $\sqrt{\frac{1}{N_{\rm s}}\sum_{k=1}^{N_{\rm s}}\|\delta\mathbf{p}(t_k)\|^2}$ (not an RMS of
+    end-point errors).
+  \item[(iii)] \textbf{Gravity, angular rates and units.} $g_0=1.625\,\mathrm{m/s^2}$ is
+    reserved for lunar surface gravity; unsubscripted $g\approx9.81\,\mathrm{m/s^2}$ is used only
+    for terrestrial data (EuRoC, \S 5.5) and for converting device-magnitude units
+    ($1\,\mathrm{mg}=10^{-3}g$, $1\,\mu\mathrm{g}=10^{-6}g$, where mg and $\mu$g denote acceleration
+    levels, not masses). $\Omega_{\rm rot}$ is the lunar spin rate and $\omega_{ie}$ is used only
+    for Earth's spin rate; gyro drift/bias $\varepsilon$ is always substituted in rad/s in
+    formulas, with $^\circ$/h shown only as a label alongside its rad/s value.
+  \item[(iv)] \textbf{Monte-Carlo intervals.} Every interval quoted across random seeds and
+    every shaded band in a figure denotes the \textbf{2.5th--97.5th empirical percentile
+    interval (nominal 95\% percentile band)} over $N$ independent seeds, paired with the median
+    as summary statistic. It describes the spread of random error realisations, not a confidence
+    interval for a population mean. Minimum--maximum extrema, where cited, are explicitly
+    labelled ``extreme range'' and are never called a 95\% interval.
+\end{itemize}
+
+
+\noindent The gravity sign, height-update sign and lunar-rotation components are
+consistent within their own convention; results are compared only through
+convention-independent quantities (Euclidean norms, scalar magnitudes).
+
+\subsection{Attitude Update}
+We take the East--North--Up geographic frame as the navigation reference. The attitude
+differential equation with $n$ as reference frame is
+\begin{equation}\tag{3.1}
+  \dot{\mathbf{C}}_b^n = \mathbf{C}_b^n\,(\boldsymbol{\omega}_{nb}^b \times),
+\end{equation}
+where $\mathbf{C}_b^n$ is the direction cosine matrix of the body frame $b$ relative to
+the navigation frame $n$ (equivalently, the transformation from $b$ to $n$) and
+$\boldsymbol{\omega}_{nb}^b$ is the angular velocity of $b$ relative to $n$, expressed in
+$b$. Since a gyroscope outputs $\boldsymbol{\omega}_{ib}^b$, the angular velocity of $b$
+relative to the inertial frame $i$, we rewrite the attitude equation as
+\begin{equation}\tag{3.2}
+  \dot{\mathbf{C}}_b^n = \mathbf{C}_b^n(\boldsymbol{\omega}_{ib}^b \times)
+    - (\boldsymbol{\omega}_{in}^n \times)\mathbf{C}_b^n,
+\end{equation}
+where $\boldsymbol{\omega}_{in}^n$, the angular velocity of $n$ relative to $i$
+expressed in $n$, decomposes as
+\begin{equation}\tag{3.3}
+  \boldsymbol{\omega}_{in}^n = \boldsymbol{\omega}_{ic}^n + \boldsymbol{\omega}_{cf}^n
+    + \boldsymbol{\omega}_{fn}^n.
+\end{equation}
+The reason for setting $\boldsymbol{\omega}_{ic}^n=\mathbf{0}$ must be stated carefully:
+the Moon's orbital motion about the Earth appears as a \emph{translation} of the lunar
+centre and adds no rotation to a frame whose origin is the Moon's centre, so between the
+quasi-inertial frame $i$ and the selenocentric celestial frame $c$ only the precession
+and nutation of the lunar spin axis remain. Precession has a period of about 18.6~years,
+corresponding to $2\pi/(18.6\,\mathrm{yr})=1.07\times10^{-8}$\,rad/s, some 2.4 orders of
+magnitude below $\Omega_{\rm rot}$; we absorb it into higher-order small quantities, so
+$\boldsymbol{\omega}_{ic}^n\approx\mathbf{0}$. The lunar rotation rate expressed in $n$
+is
+\begin{equation}\tag{3.4}
+  \boldsymbol{\omega}_{cf}^n = \big[\,0,\ \Omega_{\rm rot}\cos L,\
+    \Omega_{\rm rot}\sin L\,\big]^{\mathrm{T}},
+\end{equation}
+where $\Omega_{\rm rot}$ is the lunar rotation rate and $L$, $\lambda$, $h$ are the
+vehicle's lunar latitude, longitude and height. Finally, $\boldsymbol{\omega}_{fn}^n$ is
+the angular velocity induced by motion over the curved lunar surface. The Moon is not an
+exact sphere, so the radius of curvature varies with position; but since our purpose is
+to examine the effect of the rotation and orbital terms on the mechanisation, we treat
+the Moon as a sphere of mean radius $R_m=1737.4$\,km, giving
+\begin{equation}\tag{3.5}
+  \boldsymbol{\omega}_{fn}^n = \left[\, -\frac{v_N}{R_M+h},\ \frac{v_E}{R_N+h},\
+    \frac{v_E}{R_N+h}\tan L \,\right]^{\mathrm{T}}.
+\end{equation}
+Adding (3.4) and (3.5) gives the right-hand side of the lunar attitude update, in the
+standard form of the strapdown attitude algorithm \cite{yan2019}. This
+equation is the prerequisite for the velocity and position updates that follow. The
+presence of $\Omega_{\rm rot}\approx2.662\times10^{-6}$\,rad/s is one of the biggest
+differences from terrestrial inertial navigation: the terrestrial analogue is
+$\omega_{ie}\approx7.292\times10^{-5}$\,rad/s, but there it is absorbed into higher-order
+terms and appears only as a weak Earth-rotation compensation, whereas on the Moon the
+relative magnitude of $\Omega_{\rm rot}$ is far larger than that of the terrestrial
+orbital term, and---as the simulations show---it cannot simply be dropped.
+
+\noindent\textbf{Derivation from (3.1) to (3.2).} By composition of angular velocities,
+the rotation of $b$ relative to $n$ may be routed through the inertial frame $i$:
+\begin{equation}\tag{3.1a}
+  \boldsymbol{\omega}_{nb}^b = \boldsymbol{\omega}_{ib}^b
+    - \mathbf{C}_n^b\,\boldsymbol{\omega}_{in}^n .
+\end{equation}
+Substituting into (3.1) and handling the second term with the similarity identity for
+skew matrices, $(\mathbf{C}\mathbf{a}\times)=\mathbf{C}(\mathbf{a}\times)\mathbf{C}^{\mathrm{T}}$,
+we obtain $\mathbf{C}_b^n(\mathbf{C}_n^b\boldsymbol{\omega}_{in}^n\times)
+= \mathbf{C}_b^n\big[\mathbf{C}_n^b(\boldsymbol{\omega}_{in}^n\times)\mathbf{C}_b^n\big]
+= (\boldsymbol{\omega}_{in}^n\times)\mathbf{C}_b^n$, which is (3.2). Equation (3.1)
+itself follows from the transport theorem: differentiating $\mathbf{u}^n=\mathbf{C}_b^n\mathbf{u}^b$
+in $n$ for each of the three $b$-frame basis vectors gives
+$\dot{\mathbf{C}}_b^n|_n=\mathbf{C}_b^n(\boldsymbol{\omega}_{nb}^b\times)$.
+
+\subsection{Velocity Update}
+The velocity update of an inertial navigation system rests on the specific-force
+equation, which relates the measured acceleration to the true motion. In the
+selenocentric inertial frame, accounting for lunar rotation, the external gravity field
+and the Earth tide, the velocity differential equation reads
+\begin{equation}\tag{3.6}
+  \dot{\mathbf{v}}^n = \mathbf{C}_b^n \mathbf{f}^b
+    - (2\boldsymbol{\omega}_{in}^n - \boldsymbol{\omega}_{fn}^n)\times \mathbf{v}^n
+    + \mathbf{g}^n + \mathbf{a}_{\rm tidal}^n ,
+\end{equation}
+where $\dot{\mathbf{v}}^n$ is the vehicle acceleration in $n$; $\mathbf{f}^b$ is the
+specific force measured by the IMU, expressed in $b$; $\mathbf{C}_b^n$ is the attitude
+transformation from $b$ to $n$; $\boldsymbol{\omega}_{in}^n$ is the angular velocity of
+$n$ relative to $i$ expressed in $n$, given by (3.3); $\boldsymbol{\omega}_{fn}^n$ is the
+transport rate, defined by (3.5) as the rotation of $n$ relative to the lunar-fixed frame
+caused by vehicle motion; $\mathbf{g}^n$ is the lunar gravity vector in $n$; and
+$\mathbf{a}_{\rm tidal}^n$ is the tidal acceleration produced at the vehicle by the
+Earth's gravity, expressed in $n$. Note that
+$\boldsymbol{\omega}_{in}^n = \boldsymbol{\omega}_{cf}^n + \boldsymbol{\omega}_{fn}^n$,
+so the Coriolis compensation term is
+$(2\boldsymbol{\omega}_{in}^n - \boldsymbol{\omega}_{fn}^n)\times\mathbf{v}^n
+ = (2\boldsymbol{\omega}_{cf}^n + \boldsymbol{\omega}_{fn}^n)\times\mathbf{v}^n$,
+matching the classical form $2\boldsymbol{\omega}_{ie} + \boldsymbol{\omega}_{en}$,
+which on the Moon becomes $2\boldsymbol{\Omega}_{\rm rot} + \boldsymbol{\omega}_{\rm trans}$.
+
+The four terms on the right of (3.6) are: (i) the attitude-transformed specific force;
+(ii) the Coriolis and transport compensation; (iii) lunar gravity; (iv) the Earth tidal
+acceleration. The first three have terrestrial counterparts; the fourth is a
+compensation source peculiar to lunar-surface navigation.
+
+\noindent\textbf{Derivation of (3.6).} Let $\mathbf{r}$ be the position vector of the
+vehicle relative to the Moon's centre, and carefully distinguish two quantities that are
+easily confused: the \emph{component derivative}
+$\mathrm{d}(\mathbf{r}^n)/\mathrm{d}t$ of the position vector, and the
+\emph{lunar-fixed velocity} $\mathbf{v}^n\triangleq\big[(\mathrm{d}\mathbf{r}/\mathrm{d}t)_f\big]^n$
+used by inertial navigation, that is, the velocity relative to the lunar-fixed frame
+expressed along East--North--Up. Because $n$ also rotates relative to $f$ at
+$\boldsymbol{\omega}_{fn}$, the transport theorem in component form gives the
+conversion
+\begin{equation}\tag{3.6a}
+  \frac{\mathrm{d}(\mathbf{r}^n)}{\mathrm{d}t}
+    = \mathbf{v}^n - \boldsymbol{\omega}_{fn}^n\times\mathbf{r}^n .
+\end{equation}
+Under the spherical approximation $\mathbf{r}^n=[0,0,R_m+h]^{\mathrm{T}}$, so the
+left-hand side has only the vertical component $\dot h=v_U$, while
+$\boldsymbol{\omega}_{fn}^n\times\mathbf{r}^n=[v_E,v_N,0]^{\mathrm{T}}$ is exactly the
+east and north part of the vehicle velocity. Their sum is $\mathbf{v}^n$---this is the
+physical origin of the transport term.
+
+We next form the absolute velocity. Since $\boldsymbol{\omega}_{ic}\approx\mathbf{0}$,
+$i$ and $f$ differ only by rotation, so
+\begin{equation}\tag{3.6b}
+  \big[(\dot{\mathbf{r}})_i\big]^n = \mathbf{v}^n
+    + \boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n .
+\end{equation}
+Differentiating this in $i$ and projecting onto $n$, and writing
+$\mathbf{V}^n\equiv\big[(\dot{\mathbf{r}})_i\big]^n
+ = \mathbf{v}^n+\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n$, we have
+\begin{equation}\tag{3.6c}
+  \mathbf{a}^n = \frac{\mathrm{d}\mathbf{V}^n}{\mathrm{d}t}
+    + \boldsymbol{\omega}_{in}^n\times\mathbf{V}^n .
+\end{equation}
+Expanding $\mathrm{d}\mathbf{V}^n/\mathrm{d}t$ requires care: although
+$\boldsymbol{\omega}_{cf}$ is fixed in $f$, its components in $n$ vary, and the transport
+theorem gives $\mathrm{d}\boldsymbol{\omega}_{cf}^n/\mathrm{d}t
+ = \boldsymbol{\omega}_{cf}^n\times\boldsymbol{\omega}_{fn}^n$. Substituting (3.6a) and
+using $\boldsymbol{\omega}_{in}^n=\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n$,
+the right-hand side contains, besides $\dot{\mathbf{v}}^n$,
+$2\boldsymbol{\omega}_{cf}^n\times\mathbf{v}^n$,
+$\boldsymbol{\omega}_{fn}^n\times\mathbf{v}^n$ and the centripetal term
+$\boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n)$, three
+cross terms:
+$$(\boldsymbol{\omega}_{cf}\times\boldsymbol{\omega}_{fn})\times\mathbf{r},\qquad
+-\boldsymbol{\omega}_{cf}\times(\boldsymbol{\omega}_{fn}\times\mathbf{r}),\qquad
+\boldsymbol{\omega}_{fn}\times(\boldsymbol{\omega}_{cf}\times\mathbf{r}) .$$
+By the Jacobi identity
+$\mathbf{a}\times(\mathbf{b}\times\mathbf{c})+\mathbf{b}\times(\mathbf{c}\times\mathbf{a})
+ +\mathbf{c}\times(\mathbf{a}\times\mathbf{b})=\mathbf{0}$ together with the reversal
+rule $(\mathbf{a}\times\mathbf{b})\times\mathbf{c}
+ =-\mathbf{c}\times(\mathbf{a}\times\mathbf{b})$, the sum of these three is
+\emph{identically zero}. Each is individually about $2.7\times10^{-6}$\,$\mathrm{m/s^2}$, the
+same order as the retained terms, so this is an exact cancellation rather than a
+neglectable higher-order remainder. It is precisely this cancellation that reduces the
+coefficient of $\boldsymbol{\omega}_{fn}$ from 2 to 1. Hence
+\begin{equation}\tag{3.6d}
+  \mathbf{a}^n = \dot{\mathbf{v}}^n
+    + \big(2\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n\big)\times\mathbf{v}^n
+    + \boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n).
+\end{equation}
+By the dynamical definition
+$\mathbf{a}^n=\mathbf{f}^n+\mathbf{g}_{\rm grav}^n+\mathbf{a}_{\rm tidal}^n$: since the
+origin of $i$ falls freely with the lunar centre, the part of the Earth's gravity common
+to the Moon's centre is already absorbed by ``moving with it'', and the remainder is the
+tidal term (3.7). Two further rearrangements follow. First, we fold the centripetal term
+into effective gravity by defining
+$\mathbf{g}^n\equiv\mathbf{g}_{\rm grav}^n
+ -\boldsymbol{\omega}_{cf}^n\times(\boldsymbol{\omega}_{cf}^n\times\mathbf{r}^n)$; what
+is subtracted is exactly the lunar-rotation centrifugal component already contained in
+the measured plumb-line value $g_0$ (at the equator
+$\Omega_{\rm rot}^2R_m=1.23\times10^{-5}$\,$\mathrm{m/s^2}$). Second, lunar rotation is very
+nearly uniform, so $\dot{\boldsymbol{\omega}}_{in}\times\mathbf{r}$ (order
+$\sim10^{-12}$\,$\mathrm{m/s^2}$) is absorbed into higher-order terms. Finally, substituting
+$\mathbf{f}^n=\mathbf{C}_b^n\mathbf{f}^b$ and using
+$\boldsymbol{\omega}_{in}^n=\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n$ to
+rewrite the coefficient as
+$2\boldsymbol{\omega}_{cf}^n+\boldsymbol{\omega}_{fn}^n
+ = 2\boldsymbol{\omega}_{in}^n-\boldsymbol{\omega}_{fn}^n$,
+we obtain (3.6) after rearranging.
+
+\subsection{Modelling the Tidal Acceleration}
+In the Earth--Moon system the tidal effect of the Earth's gravity field on the Moon and
+on objects at its surface cannot be neglected. The tidal acceleration arises from the
+inhomogeneity of the Earth's field across lunar space. Treating the Earth as the
+perturbing body, the tidal acceleration at a point on or near the lunar surface is
+\begin{equation}\tag{3.7}
+  \mathbf{a}_{\rm tidal} = GM_e\!\left( \frac{\mathbf{r}_e - \mathbf{r}}
+    {|\mathbf{r}_e - \mathbf{r}|^3} - \frac{\mathbf{r}_e}{|\mathbf{r}_e|^3} \right),
+\end{equation}
+where $G$ is the gravitational constant, $M_e$ the Earth's mass, $\mathbf{r}_e$ the
+vector from the Moon's centre to the Earth's centre, and $\mathbf{r}$ the vector from
+the Moon's centre to the vehicle. Physically, (3.7) is the Earth's actual gravitational
+pull on the vehicle minus its pull on the lunar centre---that is, the part of the Earth's
+field that is inhomogeneous relative to the lunar reference point.
+
+Its magnitude is estimated as follows. Writing $R=|\mathbf{r}_e|$ and
+$\hat{\mathbf{e}}=\mathbf{r}_e/R$, a Taylor expansion of (3.7) for $r\ll R$ keeping the
+first-order term gives
+\begin{equation}\tag{3.7a}
+  \mathbf{a}_{\rm tidal} \approx \frac{GM_e}{R^3}
+    \Big[\,3\hat{\mathbf{e}}\,\big(\hat{\mathbf{e}}\cdot\mathbf{r}\big)-\mathbf{r}\,\Big].
+\end{equation}
+Thus the tidal acceleration attains a maximum $2GM_e r/R^3$ along the Earth--Moon line
+(toward or away from the Earth) and $GM_e r/R^3$ transversely; at the lunar surface,
+$r=R_m$, the maximum magnitude is
+\begin{equation}\tag{3.8}
+  a_{\rm tidal, Moon} \sim \frac{2GM_e R_m}{R^3}
+    \approx 2.4\times 10^{-5}\ \mathrm{m/s^2}.
+\end{equation}
+Note that $R$ in (3.8) must be the mean Earth--Moon distance, $3.844\times10^{8}$\,m.
+Substituting a quantity of order the Earth's radius by mistake would, since
+$a_{\rm tidal}\propto R^{-3}$, overestimate the result by about five orders of magnitude
+(a factor $(R/R_E)^3\approx2.2\times10^{5}$).
+
+In the navigation frame the tidal term is obtained by transformation:
+\begin{equation}\tag{3.9}
+  \mathbf{a}_{\rm tidal}^n = \mathbf{C}_i^n\, \mathbf{a}_{\rm tidal}^i,
+\end{equation}
+where $\mathbf{a}_{\rm tidal}^i$ is the tidal acceleration expressed in the selenocentric
+inertial frame. Introducing the tidal term increases the complexity of the velocity
+update, and in real mechanisations it is one of the significant error sources. The
+periodic variation of the Earth--Moon distance (due to orbital eccentricity) makes the
+tidal magnitude fluctuate by about $\pm16\%$ (from $e=0.0549$ and the $1/R^3$ scaling:
+$+18\%$ at perigee, $-15\%$ at apogee), which in turn perturbs the velocity solution of a
+high-accuracy inertial system periodically.
+
+By construction, (3.7) is already expressed in $i$, so
+$\mathbf{a}_{\rm tidal}^i = \mathbf{a}_{\rm tidal}$, and $\mathbf{C}_i^n$ in (3.9)
+projects the tidal vector from the inertial frame into the current East--North--Up
+navigation frame. This projection depends on the attitude matrix and on the lunar
+rotation angle, and is one of the key structural differences between lunar and
+terrestrial compensation.
+
+\paragraph{Model assumptions and neglected terms.}
+For reproducibility we state explicitly what the tidal model of (3.7)--(3.9) retains
+and what it neglects. \emph{Retained}: the point-mass ($J_2=0$) Earth's differential
+gravity across the lunar body---the Earth's direct pull on the vehicle minus its pull
+on the Moon's centre---evaluated in the selenocentric inertial frame $i$ and projected
+into $n$; the first-order gradient (dipole) term of the Taylor expansion, equation
+(3.7a); the relative truncation error of this first-order Taylor expansion of the
+differential gravity is of order $\mathcal{O}(R_m/R)$ (in the radial direction the ratio
+of the second-order to first-order term is $\tfrac{3}{2}(R_m/R)\approx7\times10^{-3}$,
+i.e. $\lesssim1\%$ of the tidal acceleration itself); and the $\pm16\%$ modulation of
+the mean distance $R$ by orbital eccentricity. \emph{Neglected, with magnitudes}: the
+Earth's oblateness ($J_2$) contribution to the tidal gradient, of relative order
+$J_{2e}(R_e/R)^2\sim3\times10^{-7}$ (well below the dipole truncation); the solar tide at
+the Moon, $a_{\odot}=2GM_\odot R_m/r_{\rm au}^3\approx1.4\times10^{-7}$\,$\mathrm{m/s^2}$, or
+about $0.57\%$ ($\approx0.6\%$) of the Earth tide ($2.4\times10^{-5}$\,$\mathrm{m/s^2}$); the
+Moon's own non-spherical gravity (including mascons, responsible for the well-known
+orbit perturbations of low lunar orbiters), which belongs to $\mathbf{g}^n$ rather
+than to the tidal term and is absorbed into the constant-$g_0$ idealisation of
+\S 3.4 (a full GRAIL-class field model \cite{zuber2013} is outside the scope of this paper, and the
+resulting limitation is stated in \S\ref{sec:limits}); lunar body (solid) tides, amplitude
+$\lesssim0.1$\,m, affecting site position rather than vehicle dynamics; and the ocean
+tides, absent on the Moon by definition. With these bounds (dominated by dipole truncation $\lesssim1\%$ and solar tide $\approx0.6\%$),
+the tidal model used here has a relative accuracy of about $1\%$ ($10^{-2}$ level); this
+uncertainty integrates over 600\,s to a position uncertainty of about
+$\tfrac12(0.01\times2.4\times10^{-5})\times600^2\approx0.04$\,m (centimetre level), far below
+both the $4.4$\,m 600\,s tidal signal itself and the device error floors of Section~5,
+and is therefore adequate for the error budgets derived in this paper.
+
+\subsection{Position Update}
+The strapdown position differential equation has essentially the same form as on Earth;
+we again describe the lunar-surface position by the triple
+$\mathbf{p}=(L,\lambda,h)^{\mathrm{T}}$ in the standard geodetic form \cite{lizh2016}, related to velocity by
+\begin{equation}\tag{3.10}
+  \dot L = \frac{v_N}{R_M+h},\qquad
+  \dot\lambda = \frac{\sec L}{R_N+h}\,v_E,\qquad
+  \dot h = v_U .
+\end{equation}
+In matrix form $\dot{\mathbf{p}} = \mathbf{M}_{pv}\,\mathbf{v}^n$ with
+\begin{equation}\tag{3.11}
+  \mathbf{M}_{pv} =
+  \begin{bmatrix}
+    0 & \dfrac{1}{R_M+h} & 0 \\[6pt]
+    \dfrac{\sec L}{R_N+h} & 0 & 0 \\[6pt]
+    0 & 0 & 1
+  \end{bmatrix},
+\end{equation}
+where $R_{Mh}=R_M+h$, $R_{Nh}=R_N+h$ and $v_U$ is the vertical velocity. The meridional
+radius of curvature $R_M$ and the prime-vertical radius $R_N$ are
+\begin{equation}\tag{3.12}
+  R_M = \frac{a_m(1-e_m^2)}{(1-e_m^2\sin^2 L)^{3/2}},\qquad
+  R_N = \frac{a_m}{\sqrt{1-e_m^2\sin^2 L}},\qquad
+  e_m = \sqrt{2f-f^2},
+\end{equation}
+with $a_m$ the lunar equatorial radius (distinct from the Earth's radius $R_e$ of
+Section~2), $e_m$ the first eccentricity of the lunar reference ellipsoid (unrelated to
+the orbital eccentricity $e=0.0549$ of Section~2), and $f$ the flattening. Since the
+lunar flattening is tiny ($f\approx1.2\times10^{-3}$, the ellipsoid is nearly spherical),
+we take $R_M\approx R_N\approx R_m$ throughout the simulations. Numerically we discretise
+the position equation by the trapezoidal rule:
+\begin{equation}\tag{3.13}
+  p_m - p_{m-1} \approx \mathbf{M}_{pv}(t_{m-1/2})\,
+    \frac{\mathbf{v}^n_{m-1} + \mathbf{v}^n_m}{2}\,T ,
+\end{equation}
+where $T$ is the sampling period and $m$ the discrete time index. With a sufficiently
+small step (we use $T=0.01$\,s) this discretisation holds the numerical integration error
+far below the physical error caused by the rotation and orbital terms, keeping the
+comparisons that follow clean.
+
+\subsection{Order-of-Magnitude Analysis of Relativistic Effects}
+The recursion formulas above rest on Newtonian mechanics. To delimit the validity of the
+model rigorously, we estimate the magnitude of the main relativistic effects in
+lunar-surface strapdown inertial navigation and show on that basis why the classical
+framework is adequate. We take 1\,h (3600\,s) of free inertial propagation as the
+reference case, and use the ADIS16470 gyro bias of $8^{\circ}$/h
+($\approx 3.9\times10^{-5}$\,rad/s) together with an accelerometer bias of 1\,mg as the
+``classical error floor''.
+
+\paragraph{(1) Special-relativistic kinematic correction.}
+The relative magnitude of moving-clock time dilation is $(v/c)^2$. Even taking the upper
+bound $v\approx0.5$\,km/s for a lunar flying vehicle (an actual rover moves at only
+0.5--1\,m/s, for which $(v/c)^2$ is as low as order $10^{-18}$), we get
+$(v/c)^2\approx2.8\times10^{-12}$; even the lunar orbital speed $v\approx1.02$\,km/s
+gives only $(v/c)^2\approx1.2\times10^{-11}$. Its effect on the integration of specific
+force and gravity is a relative scale error
+$\sim(v/c)^2\cdot g_0\approx4.6\times10^{-12}$\,$\mathrm{m/s^2}$ (at $v=0.5$\,km/s) on the specific-force magnitude
+$g_0$; double integration over 1\,h (3600\,s) gives a position error of only about
+$\tfrac{1}{2}\times4.6\times10^{-12}\times3600^2\approx3\times10^{-5}$\,m (consistent
+with Table~\ref{tab:relativity}), entirely buried in device noise.
+
+\paragraph{(2) de Sitter geodetic precession.}
+As the lunar orbital frame revolves about the Earth, its local inertial frame is
+parallel-transported in the Earth's gravitational field (geodetic precession; see \cite{ciufolini1995} for the theoretical basis), at the rate
+\begin{equation}\tag{3.14}
+  \varepsilon_{\rm dS} = \frac{3}{2}\,\frac{GM_e}{c^2 r_{em}}\,\omega_{\rm orb}
+    \approx 4.6\times 10^{-17}\ \mathrm{rad/s}
+\end{equation}
+(about $1.45\times10^{-9}$\,rad/yr), the same class of relativistic effect as the
+geodetic precession tested by Gravity Probe B \cite{everitt2011}. For
+lunar-surface inertial navigation it acts as an extra equivalent gyro drift; over 1\,h
+the induced position error is
+$\delta p \approx (g_0/6)\,\varepsilon_{\rm dS}\,t^3 \approx 6\times10^{-7}$\,m, a
+fraction of only about $1.2\times10^{-12}$ of the classical $8^{\circ}$/h gyro bias. It
+may be neglected outright.
+
+\paragraph{(3) Lense--Thirring frame dragging.}
+The gravitomagnetic effect of the Moon's spin angular momentum (frame dragging in the
+weak-field, slow-rotation limit; again see \cite{ciufolini1995}) is estimated by
+\begin{equation}\tag{3.14a}
+  \varepsilon_{\rm LT}=\frac{2G L_m}{c^2R_m^3},\qquad L_m=I_m\Omega_{\rm rot}=\kappa M_mR_m^2\,\Omega_{\rm rot},\quad \kappa\approx0.393 .
+\end{equation}
+Here $I_m=\kappa M_mR_m^2$ is the moment of inertia and $L_m$ the spin angular momentum
+(units kg\,m$^2$ and kg\,m$^2$/s respectively---the two must not be conflated). With
+$M_m=7.35\times10^{22}$\,kg and $R_m=1.7374\times10^{6}$\,m, $I_m\approx8.7\times10^{34}$\,kg\,m$^2$;
+multiplying by $\Omega_{\rm rot}=2.66\times10^{-6}$\,rad/s gives
+$L_m\approx2.3\times10^{29}$\,kg\,m$^2$/s and hence
+$\varepsilon_{\rm LT}\approx6.6\times10^{-17}$\,rad/s. This is far below the
+$8^{\circ}$/h device bias ($\approx3.9\times10^{-5}$\,rad/s, a ratio of about
+$1.7\times10^{-12}$); using $\delta p\approx(g_0/6)\varepsilon_{\rm LT}t^3$, the position
+error over 1\,h is only about $8\times10^{-7}$\,m.
+
+Notably, this is \emph{of the same order of magnitude} as the de Sitter geodetic precession
+($\varepsilon_{\rm dS}\approx4.6\times10^{-17}$\,rad/s, position impact
+$\approx6\times10^{-7}$\,m)---LT is only about 1.4 times de Sitter, not larger by orders
+of magnitude. The largest of the three relativistic effects in the INS mechanisation is
+in fact the special-relativistic kinematic scale error ($\approx3\times10^{-5}$ to
+$1.2\times10^{-4}$\,m over 1\,h at speed bounds of 0.5 to 1.02\,km/s). This is consistent
+with the Earth-satellite case: the Moon rotates very slowly ($\Omega_{\rm rot}$ is about
+27 times smaller than Earth's spin rate), so its spin-induced gravitomagnetic field is
+intrinsically weak.
+
+In summary (at the level of the INS mechanisation), all the above relativistic effects
+influence the 1\,h pure-inertial position solution by at most $1.2\times10^{-4}$\,m. Using
+a consistent 1\,h (3600\,s) time convention, the classical floor for consumer-grade MEMS is
+$6.1\times10^{5}$\,m (Table~\ref{tab:ceiling}), so these relativistic effects lie more
+than ten orders of magnitude below that floor---\textbf{the conclusion to neglect them
+is unchanged and in fact stronger}. It is therefore
+both reasonable and self-consistent to work in the Newtonian framework on the main line
+of error magnitudes and to absorb all relativistic terms into higher-order remainders.
+
+\paragraph{(4) Gravitational redshift and Sagnac (timing and external aiding).}
+It must be pointed out separately that for fusion observation channels involving light
+travel time or absolute time---two-way time synchronisation, laser ranging, relay
+navigation---relativistic effects cannot be neglected. The gravitational potential
+difference between the Earth's surface and the lunar surface gives a relative clock-rate
+difference of
+\begin{equation}\tag{3.15}
+  \frac{\Delta\Phi}{c^2} = \frac{GM_e}{R_E c^2} - \frac{GM_m}{R_m c^2}
+    \approx 6.6\times 10^{-10},
+\end{equation}
+corresponding to a free-running clock drift of about 57.4\,$\mu$s/day. If external
+ranging or timing is used to supply position fixes without compensating this clock
+offset, a pseudorange drift of about 17.2\,km/day is introduced. In addition, the Moon's
+tidally locked rotation is slow ($\Omega_{\rm rot}\approx2.66\times10^{-6}$\,rad/s), so over a
+1900\,km line of sight the Sagnac delay is about
+$\Delta t\approx \Omega_{\rm rot} r^2/c^2 \approx 1.1\times10^{-10}$\,s (a ranging error of about
+3\,cm). This is far smaller than the 207\,ns (62\,m) that terrestrial GNSS must
+compensate, but it remains relevant for centimetre-level ultra-precise fusion.
+
+This conclusion agrees exactly with established aerospace practice: airborne and
+cislunar strapdown inertial systems never include relativistic correction terms, whereas
+time-and-frequency systems and ranging navigation architectures (such as the lunar-facing
+LunaNet concept) must compensate gravitational redshift and the Sagnac delay. The
+magnitudes are collected in Table~\ref{tab:relativity}.
+
+\begin{table}[htbp]
+\centering
+\caption{Magnitude assessment of relativistic effects in lunar-surface inertial
+  navigation (reference: ADIS16470, 1\,h)}
+\label{tab:relativity}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+Effect & Typical magnitude & 1\,h INS position impact & Equivalent drift / $8^{\circ}$/h & Treatment \\
+\midrule
+Special-relativistic $(v/c)^2$ & $2.8\times10^{-12}$ & $\approx 3\times10^{-5}$\,m & --- (scale) & Negligible \\
+de Sitter precession & $4.6\times10^{-17}$\,rad/s & $\approx 6\times10^{-7}$\,m & $\approx 1.2\times10^{-12}$ & Negligible \\
+Lense--Thirring dragging & $\approx 6.6\times10^{-17}$\,rad/s & $\approx 8\times10^{-7}$\,m & $\approx 1.7\times10^{-12}$ & Negligible \\
+Gravitational redshift & $6.6\times10^{-10}$ & timing 57\,$\mu$s/day & External aid: compensate \\
+Sagnac (lunar rotation) & $1.1\times10^{-10}$\,s & ranging $\approx 3$\,cm & Ultra-precise: compensate \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The drift ratio in Table~\ref{tab:relativity} compares each gyro-like effect with the
+ADIS16470-class bias of $8^{\circ}$/h ($\approx3.9\times10^{-5}$\,rad/s); the
+special-relativistic $(v/c)^2$ term is a specific-force scale error rather than a gyro
+drift, so no equivalent drift ratio is listed. Measuring strictly on a common 1\,h
+(3600\,s) footing in the position domain against the 1\,h consumer-grade MEMS floor of
+$6.1\times10^{5}$\,m from Table~\ref{tab:ceiling}, the three ratios are
+$\approx5\times10^{-11}$ (special relativistic at $v=0.5$\,km/s), $\approx1\times10^{-12}$
+(de Sitter) and $\approx1\times10^{-12}$ (Lense--Thirring)---all more than ten orders of
+magnitude below the classical floor, with time conventions consistent throughout.
+
+\subsection{The Lunar-Surface Recursion Cycle}
+Collecting the equations above (with relativistic terms absorbed into higher-order
+remainders following \S 3.5), one complete recursion cycle of lunar-surface strapdown
+inertial navigation is:
+\begin{enumerate}
+  \item[(1)] \textbf{Attitude update:} from the gyro output $\boldsymbol{\omega}_{ib}^b$,
+    together with the current attitude and equations (3.2)--(3.5), solve for
+    $\mathbf{C}_b^n$;
+  \item[(2)] \textbf{Velocity update:} from the accelerometer output $\mathbf{f}^b$,
+    together with the updated $\mathbf{C}_b^n$ and equation (3.6), solve for the new
+    velocity vector $\mathbf{v}^n$;
+  \item[(3)] \textbf{Position update:} from $\mathbf{v}^n$, integrate (3.10)--(3.13) to
+    obtain the new latitude, longitude and height.
+\end{enumerate}
+These three steps cycle once per sampling period. If the $\Omega_{\rm rot}$ terms in
+step~(1) are omitted (lunar rotation ignored), or if $\mathbf{a}_{\rm tidal}^n$ in
+step~(2) is omitted (Earth tide ignored), the recursion degenerates into the two
+classical erroneous approximations of ``applying a terrestrial INS on the Moon''.
+Section~4 integrates all three variants and compares their end-point errors, thereby
+producing quantitative conclusions on the error contribution of the rotation and orbital
+terms.
+
+\paragraph{Dimensional and sign consistency check.}
+Both sides of (3.2) are of order rad/s: the time derivative of a direction cosine matrix
+has dimension $1/\mathrm{s}$, and the right-hand side is an angular rate times a
+dimensionless matrix. The four terms on the right of (3.6)---specific-force projection,
+Coriolis and transport compensation, lunar gravity and Earth tidal acceleration---all
+have dimension $\mathrm{m/s^{2}}$, with the Coriolis term $\boldsymbol{\omega}\times\mathbf{v}$
+carrying units $\mathrm{s^{-1}\cdot m\cdot s^{-1}}$. The three left-hand sides of (3.10)
+are rad/s, rad/s and m/s respectively, matching the right-hand sides formed as
+``velocity divided by radius of curvature''. The numbers cross-check as well: with
+$\Omega_{\rm rot}=2.6617\times10^{-6}\,\mathrm{rad/s}$ and
+$g_0=1.625\,\mathrm{m/s^{2}}$, the analytic law $(g_0/6)\cdot\Omega_{\rm rot}\cdot t^{3}$
+gives 155.7\,m at $t=600\,\mathrm{s}$, matching the 155.8\,m of the
+``rotation+orbital neglected'' strategy in the stationary mode of \S 4.2; and
+$\tfrac{1}{2}a_{\rm tidal}t^{2}$ with
+$a_{\rm tidal}\approx2.4\times10^{-5}\,\mathrm{m/s^{2}}$ gives 4.32\,m, the same order as
+the 4.4\,m of the ``orbital term only neglected'' case in that section. The analytic laws
+and the numerical recursion thus confirm each other: the recursion equations of this
+paper are consistent in dimension and in sign.
+
+\newpage
+
+% ===================== CHAPTER 4 =====================
+\section{Simulation Study}
+
+\subsection{Platform and Parameter Settings}
+We simulate in MATLAB: all recursion equations of Section~3 are written in matrix form,
+so the vectorised implementation is both compact and easy to audit. The script,
+\texttt{IMU2.m}, performs forward integration of three-dimensional strapdown inertial
+navigation in the selenocentric inertial frame. Its key parameters are listed in
+Table~\ref{tab:params}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Key simulation parameters}
+  \label{tab:params}
+  \begin{tabular}{cccc}
+    \toprule
+    Parameter & Symbol & Value & Unit \\
+    \midrule
+    Sampling period & $\Delta t$ & 0.01 & s \\
+    Total duration & $T$ & 600 & s \\
+    Lunar radius & $R_m$ & 1737400 & m \\
+    Lunar flattening & $f$ & 0.00121 & --- \\
+    Lunar rotation rate & $\Omega_{\rm rot}$ & $2.6617\times10^{-6}$ & rad/s \\
+    Lunar surface gravity & $g_0$ & 1.625 & $\mathrm{m/s^2}$ \\
+    Earth gravitational parameter & $GM_e$ & $3.9860\times10^{14}$ & m$^3$/s$^2$ \\
+    Mean Earth--Moon distance & $R$ & $3.844\times10^{8}$ & m \\
+    Initial latitude & $L_0$ & 0 & $^{\circ}$ \\
+    Initial height & $h_0$ & 50 & m \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+To assess the error contribution of the rotation and orbital terms systematically, we
+run the simulation in three typical motion modes, integrating each under three
+mechanisation strategies:
+\begin{enumerate}
+  \item[(1)] \textbf{Full formulas:} both $\Omega_{\rm rot}$ and $\mathbf{a}_{\rm tidal}^n$
+    retained;
+  \item[(2)] \textbf{Orbital term neglected:} $\Omega_{\rm rot}$ retained,
+    $\mathbf{a}_{\rm tidal}^n$ removed;
+  \item[(3)] \textbf{Rotation and orbital terms neglected:} full degeneration to a
+    terrestrial-type INS (the second integration loop in \texttt{IMU2.m}).
+\end{enumerate}
+We emphasise that this simulation isolates the effect of \emph{formula completeness} on
+the solution, so no sensor noise and no bias are injected into the gyros or
+accelerometers. What we obtain is therefore a \emph{methodological error}, not a sensor
+error, and every end-point error figure quoted below refers to that methodological
+error (the 3-D Euclidean position-error norm at the final epoch). Table~\ref{tab:method-vs-total} states the boundary explicitly: the Section~4
+figures are one component of the total error, and the remaining components are injected
+and quantified in Sections~5.1--5.5.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Boundary between the methodological error of Section~4 and the total error
+    of Section~5}
+  \label{tab:method-vs-total}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Item & Section~4 (methodological) & Section~5 (total budget) \\
+    \midrule
+    Retained terms & full / no tide / no rotation & full formulas \\
+    Sensor noise & none & injected (device grade) \\
+    Sensor bias & none & injected ($b_g$, $b_a$) \\
+    Initial errors & none & alignment sweep \S 5.7 \\
+    Output & term-truncation error & total error + 95\% percentile band \\
+    Purpose & isolate $\Omega_{\rm rot}$, tide & mission-ready budget \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent The total error budget of a lunar mission is the composition
+$\delta p_{\rm total}\approx\delta p_{\rm method}\oplus\delta p_{\rm bias}\oplus
+\delta p_{\rm align}\oplus\delta p_{\rm fusion}$; Table~\ref{tab:errbudget-decomp} in
+Section~6 collects each component, the section that quantifies it, and its magnitude
+for representative conditions. Section~4 quantifies the first component only; Section~5
+adds the second, third and fourth.
+
+\subsection{Stationary Mode}
+In the first mode the vehicle is stationary relative to the lunar surface with zero
+initial velocity, so the true position should ideally stay fixed. The three-dimensional
+position errors (Euclidean norm) at the end of the 600\,s run are collected in
+Table~\ref{tab:static}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-point position error, stationary mode}
+  \label{tab:static}
+  \begin{tabular}{ccc}
+    \toprule
+    Strategy & End-point error (m) & Order of magnitude \\
+    \midrule
+    Orbital + rotation neglected (terrestrial) & 155.8 & hundreds of metres \\
+    Orbital term only neglected & 4.4 & metres \\
+    Full formulas & $\approx 0$ & numerical zero \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:static} shows that, in the stationary case, neglecting the lunar rotation
+term alone jumps the end-point error from the metre scale to the hundred-metre scale, so
+$\boldsymbol{\omega}_{cf}^n$ must be compensated explicitly. The orbital (tidal) term is
+small in this mode, comparable to a metre-class error: of limited engineering impact, but
+in principle it should be retained.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-1_stationary_traj.png}
+  \caption{Stationary mode: trajectories under the three strategies}
+  \label{fig:st_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-2_stationary_err.png}
+  \caption{Stationary mode: evolution of the error
+    ($\ln(\|\text{error}\|/\mathrm{m})$) with time}
+  \label{fig:st_err}
+\end{figure}
+
+From the error curves, the rotation-neglected case (orange) grows as
+$(g_0/6)\,\Omega_{\rm rot}\,t^3$, reaching 155.8\,m at 600\,s ($\ln\approx5$). The
+``orbital only neglected'' curve (blue) grows as $\tfrac12 a_{\rm tidal} t^2$: the tidal
+acceleration (Eq.~3.8, $\approx2.4\times10^{-5}$\,$\mathrm{m/s^2}$) is double-integrated as a
+specific-force bias and reaches
+$\tfrac12\times2.4\times10^{-5}\times600^2\approx4.4$\,m at 600\,s
+($\ln\approx1.5$), consistent with Figure~\ref{fig:st_err}. The full formulas converge to
+the numerical zero of the integration ($<10^{-13}$\,m). Together these show that in the
+stationary case the tidal term contributes at the metre level while the rotation term
+amplifies the error more than thirtyfold. All end-point errors above were additionally
+cross-checked by an independent Python recomputation (see \S\ref{sec:reverify}).
+
+\subsection{Uniformly Accelerated Translation}
+In the second mode the vehicle accelerates northward at a constant 10\,$\mathrm{m/s^2}$, reaching
+about 6000\,m/s at the end of the run. This is the most direct scenario for testing the
+sensitivity of the Coriolis term. \textbf{The role of this mode must be stated:} a
+10\,$\mathrm{m/s^2}$ acceleration sustained for 600\,s implies an end speed of 6000\,m/s, far above
+both the speed of a real lunar rover (0.5--1\,m/s) and the lunar escape speed
+(about 2380\,m/s). It is therefore \emph{not} a typical lunar operating condition, but a
+\textbf{deliberately designed extreme sensitivity test} intended to amplify the Coriolis
+effect so that its magnitude can be identified. Error magnitudes under typical lunar
+conditions are given in Section~5 (a 0.5\,m/s lawnmower trajectory with real device
+biases). The end-point errors of the three strategies appear in Table~\ref{tab:trans}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-point position error, uniformly accelerated translation}
+  \label{tab:trans}
+  \begin{tabular}{ccc}
+    \toprule
+    Strategy & End-point error (m) & Order of magnitude \\
+    \midrule
+    Orbital + rotation neglected (terrestrial) & $8.7\times10^5$ & $\sim10^{6}$\,m (unusable) \\
+    Orbital term only neglected & 62.5 & tens of metres \\
+    Full formulas & 58.9 & tens of metres \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:trans} reveals a key phenomenon: for accelerated translation with the
+Coriolis effect present, the end-point error of a terrestrial-type INS (rotation and
+orbital terms neglected) exceeds $10^{6}$\,m outright and is completely unusable, whereas
+both strategies that retain $\Omega_{\rm rot}$ stay at the level of tens of metres. This
+shows that the coupling $\Omega_{\rm rot}\to 2\boldsymbol{\omega}_{in}\times\mathbf{v}^n$
+is a dominant, non-negligible error source in translation scenarios. The relative
+contribution of the orbital (tidal) term in this mode is at the metre level (58.9\,m for
+the full formulas against 62.5\,m for ``orbital only neglected'', about 6\%). That
+relative contribution still exceeds the relative error of our numerical discretisation by
+about three orders of magnitude: we advance velocity by explicit Euler and position by
+the trapezoidal rule with step $T=0.01$\,s, and in this most demanding mode the measured
+relative discretisation error is $3.3\times10^{-5}$---the half-step sampling artifact
+discussed below (58.9\,m) as a fraction of the total path ($1.8\times10^{6}$\,m), whose
+origin and magnitude were established by an independent reimplementation (see \S 5.9,
+item~(8))---against a tidal relative contribution of $5.8\%$, a factor of about
+$1.8\times10^{3}$. The tidal term is therefore an identifiable physical contribution and
+not numerical noise.
+
+\noindent\textbf{On the residual 58.9\,m of the ``full formulas'' (cause established by an
+independent reimplementation; see \S 5.9, item~(8)).} The truth generator and the solver
+in this mode sample half a step apart: when forming the IMU specific force, the truth
+side evaluates the Coriolis and transport compensation at the \emph{new} velocity
+$\mathbf{v}^n(k)$ of time $t_k$, whereas the solver, following the standard strapdown
+recursion, evaluates the same term at the \emph{old} velocity $\mathbf{v}^n(k-1)$ of
+$t_{k-1}$. Their difference $\Delta\mathbf{v}\approx\mathbf{a}_{\rm cmd}\Delta t$ leaves
+an $O(\Delta t)$ rate residual
+$(2\boldsymbol{\omega}_{in}-\boldsymbol{\omega}_{fn})\times\Delta\mathbf{v}$ in the
+compensation, which accumulates over 600\,s into an $O(T)$ position error. Three
+decisive tests were run with an independent Python reimplementation. \textbf{(i)} After
+unifying both sides on the $t_{k-1}$ convention, the ``full formulas'' residual drops
+from 58.9\,m to $3.0\times10^{-18}$\,m (machine precision) and ``orbital only neglected''
+drops from 62.5\,m to 4.22\,m, within 2.2\% of the analytic value
+$\tfrac12a_{\rm tidal}t^2=4.32$\,m---so the complete recursion converges exactly in
+mathematics and the 58.9\,m is an implementation artifact rather than a defect of the
+formulas. \textbf{(ii)} The residual shrinks strictly linearly with the step size
+($\Delta t=0.02/0.01/0.005/0.0025/0.001$\,s give
+$117.8/58.9/29.5/14.7/5.89$\,m), confirming a first-order discretisation error.
+\textbf{(iii)} The artifact is amplified by the transport rate
+$\omega_{fn}\propto v$: the translation mode ends at 6000\,m/s, where $\omega_{fn}$
+reaches $3.45\times10^{-3}$\,rad/s, some $1.3\times10^{3}$ times $\Omega_{\rm rot}$,
+whereas the stationary mode has identically zero velocity and the circular mode only
+10\,m/s---so the same artifact is exactly zero in the former and only about 10\% in the
+latter. Its horizontal component of 31.7\,m is reproduced analytically as well:
+$\Delta v\approx\Delta t\cdot a_{\rm cmd}^{2}T^{2}/(2R_m)=0.104$\,m/s and
+$\tfrac12\Delta v\,T\approx31$\,m. Because all three strategies share the same truth and
+the same IMU data, this residual is common to all three and \textbf{does not affect the
+comparative conclusion about the relative contributions of the rotation and tidal terms}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-3_translation_traj.png}
+  \caption{Translation mode: trajectories under the three strategies (widely different
+    scales)}
+  \label{fig:tr_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-4_translation_err.png}
+  \caption{Translation mode: error evolution (the orange curve reaches
+    $\ln\approx13.7$ at the end)}
+  \label{fig:tr_err}
+\end{figure}
+
+In Figure~\ref{fig:tr_traj} the green trajectory (rotation + orbital neglected) sits at
+the level of several million metres and shares no scale at all with the blue true
+trajectory or the red ``orbital only neglected'' trajectory, confirming the conclusion.
+In Figure~\ref{fig:tr_err} the orange line reaches $\ln\approx13.7$ at 600\,s,
+corresponding to the end-point error $8.7\times10^{5}$\,m of
+Table~\ref{tab:trans}.
+
+\subsection{Uniform Circular Motion}
+In the third mode the vehicle travels at constant angular rate 0.1\,rad/s on a circle of
+radius 100\,m about a fixed centre. This is the representative scenario for examining the
+contribution of the $\Omega_{\rm rot}$ term under a nonzero
+$\boldsymbol{\omega}_{nb}^b$ (rotation of the body relative to the navigation frame). The
+end-point errors are collected in Table~\ref{tab:rot}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-point position error, circular mode}
+  \label{tab:rot}
+  \begin{tabular}{ccc}
+    \toprule
+    Strategy & End-point error (m) & Order of magnitude \\
+    \midrule
+    Orbital + rotation neglected (terrestrial) & 172.6 & hundreds of metres \\
+    Orbital term only neglected & 4.4 & metres \\
+    Full formulas & 0.15 & sub-metre \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Thus, in circular motion, omitting $\Omega_{\rm rot}$ still amplifies the error by about
+39 times---smaller than in the translation mode but still far from negligible.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-5_rotation_traj.png}
+  \caption{Circular mode: trajectories under the three strategies (green: rotation +
+    orbital neglected)}
+  \label{fig:rt_traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig4-6_rotation_err.png}
+  \caption{Circular mode: evolution of the error with time}
+  \label{fig:rt_err}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig4-7_rotation_imu.png}
+  \caption{Circular mode: raw IMU output (accelerometers and gyros)}
+  \label{fig:rt_imu}
+\end{figure}
+
+\subsection{Comparison Across Modes and Summary}
+Collecting \S\S 4.2--4.4, Table~\ref{tab:summary} lists the end-point position errors for
+all three modes and all three strategies.
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-point position error: three motion modes $\times$ three strategies}
+  \label{tab:summary}
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{cccc}
+    \toprule
+    Mode & Orbital+rotation neglected (m) & Orbital only neglected (m)
+      & Full formulas (m) \\
+    \midrule
+    Stationary        & 155.8     & 4.4    & $\approx 0$ \\
+    Accelerated linear & $8.7\times10^5$ & 62.5 & 58.9 \\
+    Uniform circular  & 172.6     & 4.4    & 0.15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\textbf{How to read this table (two conventions).}
+(1) Every entry of Table~\ref{tab:summary} is a \textbf{methodological error}: this set
+of simulations injects no sensor noise and no bias, so the entries characterise the error
+floor due to \emph{which terms the recursion retains}, \textbf{not} the actual
+positioning error achievable on the lunar surface; to obtain the latter one must add the
+device-bias divergence given in Section~5 (consumer-grade MEMS already reaches 2.8\,km at
+600\,s, tactical/space-grade 176\,m).
+(2) A cross-mode comparison in relative terms makes the order-of-magnitude gap plainer: in the
+translation mode the vehicle travels about $1.8\times10^{6}$\,m northward in 600\,s, so
+the 58.9\,m of the full formulas is a relative error of only $3.3\times10^{-5}$, whereas
+the $8.7\times10^{5}$\,m of ``rotation + orbital neglected'' is a relative error of about
+$48\%$---a difference of some four orders of magnitude. Our conclusion rests on this
+contrast, not on the absolute value 58.9\,m.
+
+Three core conclusions follow.
+\begin{enumerate}
+  \item[(1)] In lunar-surface strapdown inertial navigation the lunar rotation term
+    $\Omega_{\rm rot}$ is a dominant term that cannot be omitted. Neglecting it amplifies
+    the end-point error by about 35, $1.4\times10^{4}$ and 39 times in the three modes
+    respectively, most violently in the translation scenario where the Coriolis effect is
+    active: there the solution error leaps from tens of metres to kilometers and beyond,
+    losing all engineering meaning.
+  \item[(2)] The Earth--Moon tidal term $\mathbf{a}_{\rm tidal}^n$ contributes relatively
+    little to the pure-inertial forward integration stage on the lunar surface; under our
+    simulation conditions its 600\,s end-point contribution is about 4.4\,m (metre scale),
+    of the same order as the ``orbital only neglected'' end-point error itself. For missions operating over kilometres or running for hours to days,
+    however, its cumulative effect cannot be neglected and it should still be retained
+    explicitly in the equations.
+  \item[(3)] These conclusions do not depend on the motion mode. Whether the vehicle is
+    stationary, uniformly accelerating in a line, or moving uniformly in a circle,
+    correct compensation of $\Omega_{\rm rot}$ keeps the end-point error in the
+    metre-to-tens-of-metres band; neglecting it necessarily introduces a large systematic
+    bias. Equations (3.1)--(3.15) are therefore general for lunar-surface inertial
+    recursion.
+\end{enumerate}
+
+\newpage
+
+% ===================== CHAPTER 5 =====================
+\section{Accuracy Ceiling of Lunar Pure-Inertial Navigation and INS--VO Fusion}
+
+\subsection{Quantifying the Pure-Inertial Accuracy Ceiling}
+The Section~4 simulations inject no IMU sensor noise or bias, so what they yield is a
+lower bound on the \emph{methodological} error. For a real lunar mission, sensor bias
+accumulates in a pure-inertial (INS-only) solution into a position drift that cannot be
+recovered. This section gives an analytic estimate of the pure-inertial accuracy ceiling
+for two representative IMU grades, as the quantitative case for multi-source fusion.
+
+The divergence laws for the two error classes follow step by step. For a constant
+accelerometer bias $b_a$: the first time integral gives a velocity error $b_a t$, and the
+second gives a position error
+$\delta p_a(t)=\int_0^t b_a\tau\,\mathrm{d}\tau=\tfrac12 b_a t^2$, growing as $t^2$. For a
+constant gyro bias $\varepsilon$: integration gives an attitude tilt
+$\delta\theta(t)=\varepsilon t$; the tilt leaks the gravity projection in the navigation
+frame, producing a horizontal specific-force error $g_0\,\delta\theta=g_0\varepsilon t$;
+two further integrations give
+$\delta p_g(t)=\iint g_0\varepsilon\tau\,\mathrm{d}\tau^2=\frac{g_0}{6}\varepsilon t^3$,
+growing as $t^3$. Lunar gravity is $g_0\approx1.625$\,$\mathrm{m/s^2}$. We take two grades---
+consumer MEMS ($b_a=1$\,mg, $\varepsilon=10^{\circ}$/h) and tactical/space grade
+($b_a=0.1$\,mg, $\varepsilon=0.1^{\circ}$/h)---and report the dominant of the two terms
+as that grade's pure-inertial accuracy ceiling; the results appear in
+Table~\ref{tab:ceiling}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Pure-inertial positioning accuracy ceiling on the lunar surface
+    (dominant term, in metres)}
+  \label{tab:ceiling}
+  \small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{cccc}
+    \toprule
+    Navigation time $t$ (s) & Consumer MEMS (m) & Tactical/space grade (m)
+      & Order of magnitude \\
+    \midrule
+    60   & 17.6      & 1.8       & within tens of metres \\
+    300  & 441.0     & 44.1      & hundreds / tens of metres \\
+    600  & 2836.2    & 176.4     & kilometres / hundreds of metres \\
+    1800 & 76576.3   & 1587.6    & tens of kilometres \\
+    3600 & 612610.6  & 6350.4    & hundreds / several kilometres \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:ceiling} shows that even with a tactical/space-grade IMU the position
+error of pure inertial navigation still reaches several kilometres after 1~h (3600\,s),
+while consumer MEMS exceeds 2.8\,km after only 10~min (600\,s). This explains why pure
+inertial navigation cannot by itself support long-duration autonomous lunar-surface
+positioning and why external observation constraints are mandatory.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.80\textwidth]{fig5-1_accceil.png}
+  \caption{Pure-inertial accuracy ceiling versus navigation time for different IMU
+    grades (log scale)}
+  \label{fig:ceiling}
+\end{figure}
+
+\subsection{INS--Visual Odometry Fusion: Simulation and Error Comparison}
+To quantify how well multi-source fusion suppresses pure-inertial drift, we compare
+INS-only against a loosely coupled INS--visual odometry (VO) EKF under typical lunar
+rover motion (a lawnmower trajectory with $90^{\circ}$ turns, speed 0.5\,m/s, 900\,s
+total).
+
+Simulation setup: the IMU carries a 1\,mg accelerometer bias and a
+$1^{\circ}$/h gyro bias plus additive white noise; VO supplies absolute position
+measurements with standard deviation 0.4\,m. The EKF carries a 5-dimensional state
+(east/north position, east/north velocity, heading) and updates with the VO position
+(the position errors reported for this section and \S 5.3 are 2-D horizontal magnitudes)
+measurement at every filter cycle, holding the inertial drift at the VO noise level. A
+full error-state EKF can of course estimate and remove IMU biases online
+\cite{groves2013,savage1998}; we omit online bias estimation here to foreground the core
+conclusion that an external observation bounds the drift, which does not affect the
+conclusion that fusion bounds the error ceiling.
+
+For the 5-state filter of this section, the nominal and error states are
+\begin{equation}\tag{5.1}
+  x = [\,p_E,\ p_N,\ v_E,\ v_N,\ \psi\,]^{\mathrm T},\qquad
+  \delta x = [\,\delta p_E,\ \delta p_N,\ \delta v_E,\ \delta v_N,\ \delta\psi\,]^{\mathrm T},
+\end{equation}
+and the error dynamics and position measurement equation are
+\begin{equation}\tag{5.2}
+  \dot{\delta p} = \delta v,\qquad
+  \dot{\delta v} = (\hat{\mathbf{z}}\times \mathbf{f}^{\,n})\,\delta\psi + \mathbf{w}_a,\qquad
+  \dot{\delta\psi} = w_g,
+\end{equation}
+\begin{equation}\tag{5.3}
+  z = \mathbf{p}_{\rm INS} - \mathbf{p}_{\rm VO} = \mathbf{H}\,\delta x + \mathbf{v},\qquad
+  \mathbf{H} = [\,\mathbf{I}_2\ \ \mathbf{0}_{2\times3}\,],\qquad
+  \mathbf{R} = \sigma_{\rm VO}^2\,\mathbf{I}_2,
+\end{equation}
+where $\mathbf{f}^{\,n}$ is the horizontal specific force in the navigation frame,
+$\hat{\mathbf{z}}$ the local vertical unit vector, and $\mathbf{w}_a$, $\mathbf{w}_g$ the
+accelerometer and gyro white noise. After the update
+$\widehat{\delta x} = \mathbf{K}\,z$ the nominal state is corrected by feedback
+($\hat{\mathbf p}\leftarrow\hat{\mathbf p}-\widehat{\delta\mathbf p}$,
+$\hat\psi\leftarrow\hat\psi-\widehat{\delta\psi}$). The 15-state ESKF of \S 5.4 further
+augments the bias states and extends the error dynamics:
+\begin{equation}\tag{5.4}
+  \delta x_{15} = [\,\delta\mathbf{p}\,(3),\ \delta\mathbf{v}\,(3),\
+    \delta\boldsymbol{\psi}\,(3),\ \delta\mathbf{b}_g\,(3),\ \delta\mathbf{b}_a\,(3)\,]^{\mathrm T},
+    \qquad \dot{\delta\mathbf{b}}_g = \dot{\delta\mathbf{b}}_a = \mathbf{0},
+\end{equation}
+\begin{equation}\tag{5.5}
+  \dot{\delta\mathbf v} = -\mathbf{C}_b^n\,[\,\mathbf{f}^b\times\,]\,\delta\boldsymbol{\psi}
+    + \mathbf{C}_b^n\,\delta\mathbf{b}_a + \mathbf{w}_a,\qquad
+  \dot{\delta\boldsymbol{\psi}} = \delta\mathbf{b}_g + \mathbf{w}_g,
+\end{equation}
+so that the filter can estimate and remove the IMU biases online.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig5-2_fusion_traj.png}
+  \caption{Lunar rover: true, INS-only and INS--VO fused trajectories compared}
+  \label{fig:fusion-traj}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig5-3_fusion_err.png}
+  \caption{Horizontal position error versus time (solid curves: medians over 20 random seeds; shaded bands: 2.5th--97.5th empirical percentiles, log scale; distinct from the single representative trajectory of Table~\ref{tab:fusion-result})}
+  \label{fig:fusion-err}
+\end{figure}
+
+Figures~\ref{fig:fusion-traj} and~\ref{fig:fusion-err} and
+Table~\ref{tab:fusion-result} show that INS-only diverges to 1818.2\,m within 900\,s
+(RMS 653.0\,m), the trajectory departing visibly from the true path, whereas with the VO
+absolute-position constraint the fused end-point error collapses to 0.22\,m (RMS 0.15\,m),
+the same order as the VO measurement noise (0.4\,m). This proves quantitatively that a
+low-cost visual odometer used as an external observation pulls the pure-inertial error
+ceiling on the Moon from kilometres back to the sub-metre level---a viable route to the
+accuracy required for lunar science and sampling-point registration. Repeating over 20
+random seeds, the fused RMS has median 0.14\,m (95\% percentile interval $0.107$--$0.157$\,m)
+and the end-point error median 0.10\,m ($0.040$--$0.199$\,m); INS-only has end-point median
+1.5\,km ($0.28$--$3.34$\,km, reflecting the strong sensitivity of the $t^3$ law to the
+realised bias direction; all bracketed ranges are 95\% percentile intervals). The medians
+are of the same order as the single-run figures; the 95\% percentile band is plotted in
+Figure~\ref{fig:fusion-err} (curves are medians, not the single run).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Horizontal position error: INS-only versus INS--VO fusion (900\,s, single run)}
+  \label{tab:fusion-result}
+  \begin{tabular}{cccc}
+    \toprule
+    Solution & End-point error (m) & RMS error (m) & Order of magnitude \\
+    \midrule
+    INS-only (no fusion) & 1818.2 & 653.0 & kilometres (unusable) \\
+    INS + visual odometry & 0.22 & 0.15 & sub-metre \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Validation Against a Real Device and Published Mission Budgets}
+Sections 5.1--5.2 use idealised grades (1\,mg / $1^{\circ}$/h) to show the magnitude
+trend without anchoring to a specific part. Here we switch to the nominal parameters of a
+real, in-production industrial/near-space-grade MEMS IMU used for autonomous navigation,
+the Analog Devices ADIS16470 \cite{adis16470}: in-run gyro bias stability
+$8^{\circ}$/h and in-run accelerometer bias stability $13\,\mu\mathrm{g}$, with noise
+densities of $0.008^{\circ}/\mathrm{s}/\sqrt{\mathrm{Hz}}$ (gyro) and
+$100\,\mu\mathrm{g}/\sqrt{\mathrm{Hz}}$ (accelerometer) superimposed to generate a
+200\,Hz IMU stream driving the same 5-state loosely coupled INS--VO EKF. Under typical
+lunar rover motion (0.5\,m/s, 1800\,s total) we compare INS-only and fused errors; the
+results appear in Table~\ref{tab:realvalidate} and Figure~\ref{fig:realvalidate}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{INS-only and fused position error with real ADIS16470 parameters}
+  \label{tab:realvalidate}
+  \small
+  \setlength{\tabcolsep}{4pt}
+\begin{tabular}{cccc}
+    \toprule
+    Navigation time $t$ (s) & INS-only error (m) & INS--VO fused error (m)
+      & Order of magnitude \\
+    \midrule
+    60   & 30.4    & 0.027 & m / sub-metre \\
+    300  & 273.8   & 0.070 & 100 m / sub-metre \\
+    600  & 900.8   & 0.005 & 100 m / sub-metre \\
+    1800 & 6727.1  & 0.138 & km / sub-metre \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\emph{Note: entries are from a single representative run. Because the $t^3$ law
+is highly sensitive to the bias direction, a single run may differ from the Monte-Carlo
+median by a factor of several to several tens; medians and 95\% percentile intervals at
+each instant are given in the text and the corresponding figures.}
+
+Table~\ref{tab:realvalidate} and Figure~\ref{fig:realvalidate} show that with real
+ADIS16470 parameters INS-only departs by 30.4\,m after 1\,min, 273.8\,m after 5\,min,
+900.8\,m after 10\,min and $6.7\times10^{3}$\,m after 30\,min (RMS $2.8\times10^{3}$\,m),
+while INS--VO fusion stays below the decimetre level throughout (RMS 0.13\,m). The
+simulated growth rate is clearly below the analytic envelope
+$(g_0/6)\,\varepsilon t^3$ (which gives $6.1\times10^{4}$\,m at 30\,min): the periodic
+$90^{\circ}$ turns of the lawnmower trajectory rotate the direction of the tilt error
+integrated from the gyro bias in the navigation frame, so the errors partially cancel
+(the 100\,m crossing occurs at about 3\,min against the conservative 3.5\,min of the
+analytic envelope). We nevertheless keep the analytic envelope as the conservative basis
+for realignment-cadence design. Over 20 random seeds: fused RMS median 0.14\,m
+($0.128$--$0.217$\,m) and INS-only 30\,min end-point median $1.2\times10^{4}$\,m
+($4.73\times10^{3}$--$2.83\times10^{4}$\,m), with bracketed ranges giving 95\% percentile
+intervals, all within the analytic envelope; the 95\% percentile band is in
+Figure~\ref{fig:realvalidate}.
+
+From this we obtain the mission-design ``realignment cadence'' criterion: requiring both
+the gyro term $(g_0/6)\varepsilon t^3$ and the accelerometer term $\tfrac12 b_a t^2$
+to stay within a target $E$ gives
+\begin{equation}\tag{5.6}
+  t_{\rm ra} = \min\!\Big[\Big(\frac{6E}{g_0\,\varepsilon}\Big)^{1/3},\
+    \Big(\frac{2E}{b_a}\Big)^{1/2}\Big] .
+\end{equation}
+
+\paragraph{Assumptions of the realignment criterion.}
+Equation (5.6) is a \emph{deterministic, worst-case} envelope, and its interpretation
+requires five stated conventions. (i)~\emph{Confidence level}: $E$ bounds the
+\emph{envelope} of the bias-driven terms; it is not a statistical quantile---the
+underlying $t^{2}$/$t^{3}$ laws use constant (deterministic) biases, while the actual
+realised error depends on the bias direction relative to the trajectory (the
+Monte-Carlo spread of \S 5.3 spans factors of several to tens; the EuRoC reproductions
+of \S 5.5 landed $1$--$7\%$ \emph{below} the envelope because trajectory turns
+partially cancel the tilt accumulation). (ii)~\emph{What is realigned}: the criterion
+applies to \emph{position} realignment (an external position fix that resets the
+accumulated position error); attitude misalignment is treated as already bounded by
+the gyro-bias growth that the $t^{3}$ term itself models. (iii)~\emph{Residual}:
+realignment is assumed to reset the accumulated bias-driven error to zero; any
+realisation residual $\sigma_{\rm RA}$ (sensor noise of the aiding observation) adds
+in quadrature and is budgeted separately in the fusion sections (\S 5.2,
+\S 5.4). (iv)~\emph{Axes}: $\varepsilon$ is the horizontal (navigation-frame) gyro
+bias and $b_a$ the accelerometer bias magnitude; angle random walk and bias
+instability enter only through their effect on the effective $\varepsilon$ over the
+interval. (v)~\emph{Derivation status}: (5.6) is analytic---derived by inverting the
+two divergence laws, not fitted to simulation data---so the design chart of
+Figure~\ref{fig:cadence2d} is a direct plot of (5.6) over the $(\varepsilon, b_a)$
+plane, with $t$ (time), not mileage, on the contour labels.
+Which of the two terms dominates depends on the device grade. For a MEMS part like the
+ADIS16470 whose gyro bias ($8^{\circ}$/h) is markedly ``weaker'' than its accelerometer
+bias ($13\,\mu$g), the $t^3$ term reaches the bound first over the 10--500\,m target
+range, so (5.6) is governed in practice by the first term and may be approximated as
+$t\approx(6E/(g_0\varepsilon))^{1/3}$. Conversely, for a navigation-grade device
+($\varepsilon=0.01^{\circ}$/h) the cross-over at which the accelerometer term binds first
+appears near $E\sim10^3$\,m, outside the lunar-rover error targets of interest here (see
+the curvature of the contour lines in Figure~\ref{fig:cadence2d}). Substituting
+$\varepsilon=8^{\circ}$/h: holding the error within 10\,m requires realignment every
+1.6\,min, within 50\,m every 2.8\,min, within 100\,m every 3.5\,min, and within 500\,m
+every 6.0\,min.
+
+These conclusions are consistent with published mission error budgets. Apollo's LRV used
+a high-grade gyro (on Apollo 15 the gyro was reported as ``hardly drifting at all''; Smith \& Mastin \cite{smithmastin1973}), so
+over its 9.5\,km traverse heading error dominated and frequent realignment was
+unnecessary --- consistent with ``high-grade gyro $\to$ long realignment interval''. The
+Ingenuity helicopter aligns its IMU with an inclinometer before each flight and tolerates
+gyro drift over a 90\,s sortie, matching the relaxed constraint this criterion imposes on
+short missions. The roughly 125\,m lunar position-error scale quoted in the surveys \cite{mckee2025} is
+also of the same order as the divergence of our INS-only (no VO) solution. The three
+cross-checks agree, indicating that the ``accuracy ceiling---fusion suppression---
+realignment cadence'' chain quantified here can be applied directly to the error budgets
+and navigation ConOps design of real lunar missions such as Artemis, VIPER and LunaNet.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig5-4_realvalidate.png}
+  \caption{Horizontal position error versus time with ADIS16470 parameters (solid curves: medians over 20 random seeds; shaded bands: 2.5th--97.5th empirical percentiles, log scale; Table~\ref{tab:realvalidate} gives a single representative run)}
+  \label{fig:realvalidate}
+\end{figure}
+
+\subsection{Validating the Fusion Algorithm on the Public NCLT Dataset}
+To validate the fusion algorithm on public real-world data, we use the NCLT ground-robot
+dataset \cite{nclt2016} (University of Michigan North Campus Long-Term: 1.55\,h, 6.5\,km of real rover
+trajectory)---among public datasets the one whose motion profile (long duration, low
+speed, planar manoeuvring) most closely matches lunar roving.
+
+\noindent\textbf{Scope of the validation, stated up front.} What is ``real'' here is the
+\textbf{motion profile taken from a real rover trajectory}---duration, distance, turn
+distribution and speed distribution are all measured. The IMU measurements fed to the
+filter, by contrast, are \textbf{synthesised by differentiating that truth and injecting
+MEMS noise}, not the raw NCLT sensor readings (the reason is the corruption test of
+\S 5.4.1). The conclusion of this section must therefore be stated strictly as
+``\textbf{the fusion algorithm is validated on a real motion profile}'' rather than
+``the fusion algorithm is validated with real sensor data''; the two are not equivalent
+in evidential strength, and we use the former wording throughout the paper. What this
+dataset establishes is that INS without external correction diverges quickly, whereas a
+15-state ESKF fusing INS with external positioning holds the error at the observation
+noise level.
+
+\subsubsection{The NCLT dataset (real trajectory plus representative MEMS noise)}
+NCLT provides 1.55\,h and 6.5\,km of real ground-robot trajectory, the closest of all our
+validations to a lunar rover profile (long duration, low speed, planar manoeuvring). We
+state honestly how the data are used. A quantitative check of the supplied
+\texttt{ms25.csv} raw gyro stream (from the rover's MicroStrain 3DM-GX3-25 IMU; data sheet \cite{ms25}) shows that even in stationary windows (ground-truth
+speed $<0.015$\,m/s; the verified truth duration for this session is 1.552\,h and the
+distance 6.501\,km) the gyro still reports a strong noise and spurious rate with median
+$|\omega|$ of 0.16\,rad/s and maximum 0.31\,rad/s (a truly stationary angular rate should
+be of order $10^{-5}$\,rad/s), and it is nearly uncorrelated with the ground-truth heading
+change---checked against two independent references, the KVH fibre-optic gyro heading rate
+and the AHRS Euler-angle heading rate, giving correlation $|r|\le 0.2$ and regression
+slope $\approx 0.003$. This evidence indicates an uncalibrated or export-level anomaly in
+the raw gyro; using it directly for strapdown would introduce an artificial divergence
+unrelated to the device and would have no validation value. We therefore adopt a rigorous
+substitute: we take the NCLT trajectory as motion truth, differentiate it to obtain the
+corresponding ``true IMU measurements'' (specific force and angular rate), and inject
+MS-25-class \cite{ms25} MEMS noise and bias ($|b_g|\approx 0.0051$\,rad/s,
+$|b_a|\approx 0.011$\,$\mathrm{m/s^2}$) to drive a strapdown recursion and 15-state ESKF fusion
+identical to that of \S 5.2. This uses the real rover motion profile for cross-validation
+while avoiding the corrupted raw gyro data.
+
+\begin{table}[htbp]
+  \centering
+  \caption{INS-only and fused position error on the NCLT real rover trajectory
+    (MS-25-class MEMS noise injected)}
+  \label{tab:nclt}
+  \small
+\footnotesize
+\begin{tabular}{cccc}
+    \toprule
+    $t$ (s) & INS-only 3-D error (m) & Fused error (m) & Order of magnitude \\
+    \midrule
+    60   & 144.3    & 0.14 & $10^{2}$\,m / sub-metre \\
+    300  & 6413.2   & 0.13 & $10^{3}$\,m / sub-metre \\
+    600  & 27888.3  & 0.11 & $10^{4}$\,m / sub-metre \\
+    1800 & 382646.0 & 0.18 & $10^{5}$\,m / sub-metre \\
+    3600 & 1979986.3& 0.14 & $10^{6}$\,m / sub-metre \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\emph{Note: entries are from a single representative run; see the earlier note
+on the sensitivity of the $t^3$ law to bias direction.}
+
+Table~\ref{tab:nclt} shows that on the NCLT trajectory with an MS-25-class device,
+INS-only diverges to 144.3\,m within 60\,s and to $2.0\times10^{6}$\,m by 3600\,s
+(RMS $2.49\times10^{6}$\,m), confirming that pure inertial navigation fails completely on
+long missions, whereas 15-state ESKF fusion holds the error at 0.11--0.18\,m over the
+entire traverse (RMS 0.17\,m, end point 0.18\,m), the same order as the positioning
+observation noise (0.3\,m). The result further demonstrates the effectiveness of fusion
+over a 1.55\,h, 6.5\,km span of time and distance. We also recomputed this pipeline
+end-to-end in Python (differentiate truth to synthesise IMU $\to$ inject MS-25-class
+bias/noise $\to$ INS-only and 15-state ESKF): INS-only error is sensitive to the bias
+direction (8 seeds: 60\,s median $1.3\times10^{3}$\,m, 95\% percentile interval
+$4.4\times10^{2}$--$1.55\times10^{3}$\,m; 3600\,s median $5.2\times10^{7}$\,m, 95\% percentile
+interval $1.88\times10^{7}$--$8.32\times10^{7}$\,m---all completely failed), while fused error is
+held at the metre level (3600\,s median 1.2\,m, 95\% percentile interval 0.97--1.49\,m;
+whole-run RMS median 2.5\,m), some seven orders of magnitude below INS-only; the 95\%
+percentile bands are in Figure~\ref{fig:nclt}.
+
+\noindent\textbf{On the difference between the recomputed values and
+Table~\ref{tab:nclt}.} The recomputation gives ``steady state 1--3\,m / whole-run RMS
+2.5\,m'' whereas Table~\ref{tab:nclt} gives ``0.11--0.18\,m at sampled instants / RMS
+0.17\,m''---about one order of magnitude apart. This is not a contradiction but a
+difference of \textbf{statistical convention}: Table~\ref{tab:nclt} reports the
+\textbf{instantaneous error of a single run at several instants}, and that run happened to
+draw a favourable bias direction; the recomputed values are the \textbf{whole-run RMS over
+8 random seeds}, which includes the initial convergence transient and the instantaneous
+spikes at turns and is therefore systematically larger. The two agree completely at the
+level of \textbf{conclusion}: fusion always holds the error in the metre/sub-metre band
+around the observation noise (0.3\,m) and improves on INS-only by about seven orders of
+magnitude. When quoting either figure, the convention must be quoted with it; the smaller
+of the two must not be quoted alone.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-5_nclt.png}
+  \caption{3-D position error versus time on the NCLT trajectory with MS-25-class MEMS noise injected (solid curves: medians over 8 random seeds; shaded bands: 2.5th--97.5th empirical percentiles, log scale)}
+  \label{fig:nclt}
+\end{figure}
+
+\subsection{Ground Validation on Real EuRoC IMU Data}\label{sec:euroc}
+Section 5.3 uses real device \emph{parameters} and \S 5.4 uses \emph{synthesised} IMU
+measurements, but neither closes the loop under \emph{a real sensor with independent
+truth}. To test directly the correctness of our implementation of the recursion equations
+(3.1)--(3.13) and of the divergence laws of \S 5.1, we re-parameterise the same equations
+into an Earth version with identical structure
+($\omega_{ie}=7.2921\times10^{-5}$\,rad/s, $g\approx9.81$\,$\mathrm{m/s^2}$, no lunar rotation or
+tidal term) and run pure-inertial recursion on the Vicon Room sequences of the EuRoC MAV
+dataset \cite{burri2016}. That dataset supplies a real MEMS IMU (ADIS16448 at 200\,Hz, the
+same family as the ADIS16470 anchored in \S 5.3) together with independent Leica/Vicon
+truth (centimetre-level position, and the true sensor biases); the three sequences run
+85.5--145.6\,s at 0.4--2.2\,m/s. It is the only publicly available dataset we could obtain
+that has both a real IMU and independent truth.
+
+\paragraph{Initial alignment and data consistency.}
+We take the static segments where ground-truth speed is below 0.05\,m/s (6\%--9\% of each
+run) and recover the up direction and gravity magnitude from the mean specific force:
+the three sequences give $|g|=9.82$--9.85\,$\mathrm{m/s^2}$ (nominal 9.81, deviation $\le0.4\%$)
+and an up direction within $0.5^{\circ}$ of the room vertical, so the classical
+gyrocompass alignment procedure holds on real data. Initial position, attitude and
+velocity are taken from truth at the first IMU sample. A time-shift search shows the IMU
+and truth attitude have \textbf{no latency} (optimal shift 0\,ms), and the RMS difference
+between truth position and Vicon position is 14.7--15.3\,cm (a fixed registration offset
+between the two systems, not a time-varying error).
+
+\paragraph{Device grade.}
+The biases of this device (taken from the truth file) are far worse than the worst grade
+in Table~\ref{tab:ceiling} (Table~\ref{tab:euroc-bias}): the accelerometer bias is
+140--550 times larger and the gyro bias about 50 times larger, so it is an uncalibrated
+low-end MEMS---precisely a worst-case sample. One detail matters: the gyro bias is
+dominated by the body $z$ axis (0.0766\,rad/s), but the vehicle starts tilted by
+$67.6^{\circ}$, so that component falls almost entirely into the horizontal plane of the
+navigation frame ($\varepsilon_h\approx0.072$\,rad/s). It therefore drives
+\textbf{tilt leakage rather than heading drift}---and the $t^3$ predictions below use
+this navigation-frame horizontal component.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Measured device biases on the EuRoC Vicon Room sequences (navigation-frame
+    horizontal components obtained by rotating with the initial attitude)}
+  \label{tab:euroc-bias}
+  \begin{tabular}{ccccc}
+    \toprule
+    Sequence & $|b_a|$ ($\mathrm{m/s^2}$) & $|b_w|$ (rad/s) & $\varepsilon_h$ (rad/s)
+      & Equivalent ($^{\circ}$/h) \\
+    \midrule
+    V1\_01 easy     & 0.552 & 0.0791 & 0.0724 & 14\,929 \\
+    V1\_02 medium   & 0.140 & 0.0786 & 0.0739 & 15\,245 \\
+    V1\_03 difficult& 0.201 & 0.0797 & 0.0736 & 15\,183 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Reproducing the divergence laws.}
+We design four controlled experiments to isolate each error source: E1, raw IMU with no
+compensation; E2, accelerometer bias only compensated (isolating the gyro-driven $t^3$
+term); E3, gyro bias only compensated (isolating the accelerometer-driven $t^2$ term);
+E4, full compensation (residual floor). The results (Figure~\ref{fig:euroc}) are:
+\begin{enumerate}
+  \item[(1)] \textbf{$t^3$ law} (E2, small-tilt window $t=2$--8\,s): the measured growth
+    exponent is 3.00 / 3.00 / 2.98 and the amplitude deviates from
+    $(g/6)\varepsilon_h t^3$ by 0.2\%--3.8\%. The early error curves of the three
+    sequences almost coincide---because the three share one physical IMU (identical
+    biases), the early error is set by bias alone and is independent of motion history.
+    This is exactly the definition of \emph{methodological error} from Section~4,
+    exhibited on real hardware.
+  \item[(2)] \textbf{$t^2$ law} (E3): the slow sequence V1\_01 tracks $\tfrac12 b_a t^2$
+    throughout to within 3.4\%--5.5\% (at 145.6\,s: measured 5623\,m against a predicted
+    5852\,m); the faster sequences deviate by $+6\%$ to $+80\%$, attributable
+    quantitatively to their larger attitude error (V1\_03 ends at $2.73^{\circ}$), whose
+    gravity leakage adds $g\sin\theta\cdot t^2/2\approx780$\,m---the same order as the
+    prediction once included.
+  \item[(3)] \textbf{Realignment criterion} (E1, $E=100$\,m, Eq.~5.6): predicted
+    9.4--9.5\,s against a measured 100\,m crossing at 8.8 / 9.3 / 9.2\,s, a deviation of
+    $-7\%$ to $-1\%$; all three sequences are dominated by the gyro $t^3$ term---the same
+    structure as the ADIS16470 row of Table~\ref{tab:cadence2d}
+    (Table~\ref{tab:euroc-realign}).
+  \item[(4)] \textbf{Residual after full compensation} (E4): still grows as $t^2$
+    (fitted exponent 2.1--2.4), with an effective residual bias of 0.06--0.31\,$\mathrm{m/s^2}$,
+    the same order as the gravity leakage $g\sin\theta=0.18$--0.47\,$\mathrm{m/s^2}$ from the
+    end-point attitude error. That is: even after all biases are removed, the attitude
+    residual ($1.0^{\circ}$--$2.7^{\circ}$, from drift in the truth bias estimate along
+    the run and from rotor-vibration aliasing) still accumulates position error through
+    gravity leakage---direct evidence on a real system for the second error contribution
+    of \S\ref{sec:errcontrib} (attitude divergence degrading the specific-force projection).
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Reproduction of the paper's realignment criterion (Eq.~5.6, $E=100$\,m) on
+    real EuRoC IMU data}
+  \label{tab:euroc-realign}
+  \footnotesize
+  \begin{tabular}{ccccc}
+    \toprule
+    Sequence & $t^2$ term (s) & $t^3$ term (s) & $t_{\rm ra}$ predicted (s)
+      & Measured 100\,m crossing (s) \\
+    \midrule
+    V1\_01 easy     & 19.0 & 9.5 & 9.5 & 8.8 ($-7\%$) \\
+    V1\_02 medium   & 37.8 & 9.4 & 9.4 & 9.3 ($-1\%$) \\
+    V1\_03 difficult& 31.6 & 9.4 & 9.4 & 9.2 ($-2\%$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-6_euroc.png}
+  \caption{Pure-inertial position error on real EuRoC IMU data (ADIS16448) against the
+    paper's divergence-law predictions (log--log; the red dashed line is $E=100$\,m). E2
+    (accelerometer only compensated) follows $(g/6)\varepsilon_h t^3$ closely in the
+    early window; E3 (gyro only compensated) follows $\tfrac12 b_a t^2$; E4 (full
+    compensation) gives the residual floor}
+  \label{fig:euroc}
+\end{figure}
+
+\noindent\textbf{Summary.} On a real sensor with independent truth we reproduce both
+divergence laws of \S 5.1 and the realignment design criterion of \S\ref{sec:cadence}, all to within
+7\% (the $t^3$ law to 0.2\%--3.8\%), and we confirm empirically the second error
+contribution of \S\ref{sec:errcontrib}. This closes the validation gap left by the ``synthesised IMU'' of
+\S 5.4: the correctness of the recursion equations no longer rests on simulation
+self-consistency alone but has device-level independent evidence. Boundaries that must be
+stated: the biases here come from the truth file (equivalent to removing biases after a
+laboratory calibration), so what is verified is that the laws hold at this device grade,
+and no inference may be drawn backwards about navigation-grade devices; and the terms
+specific to lunar rotation and tides do not occur in this data, being covered by the
+lunar simulations of Sections 4--5 and the recomputation of \S 5.9.
+
+\subsection{Sensitivity: Effect of VO Noise and Update Rate}
+To show how the fused error floor depends on the quality of the positioning observation,
+we hold lunar gravity $g_0=1.625$\,$\mathrm{m/s^2}$ and the ADIS16470 biases and noise densities
+fixed and vary only the position observation noise $\sigma_{\rm pos}$ and the position
+correction update rate, re-running the 5-state EKF of \S 5.2.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fused position error RMS versus VO position observation noise
+    (10\,Hz update rate)}\label{tab:sens-noise}
+  \begin{tabular}{cc}
+    \hline
+    $\sigma_{\rm pos}$ (m) & Fused position error RMS (m) \\
+    \hline
+    0.1 & 0.040 \\
+    0.2 & 0.070 \\
+    0.4 & 0.121 \\
+    1.0 & 0.265 \\
+    2.0 & 0.626 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fused position error RMS versus position correction update rate
+    ($\sigma_{\rm pos}=0.4$ m)}\label{tab:sens-rate}
+  \begin{tabular}{cc}
+    \hline
+    Update rate (Hz) & Fused position error RMS (m) \\
+    \hline
+    1  & 0.374 \\
+    2  & 0.248 \\
+    5  & 0.194 \\
+    10 & 0.137 \\
+    20 & 0.100 \\
+    50 & 0.068 \\
+    100& 0.049 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Tables~\ref{tab:sens-noise} and~\ref{tab:sens-rate} and Figure~\ref{fig:sens} show that
+the fused error floor is essentially set by the VO observation noise, with RMS of the same
+order as $\sigma_{\rm pos}$, and that raising the update rate from 1\,Hz to 10\,Hz
+improves performance markedly (RMS from 0.374\,m to 0.137\,m), with diminishing absolute
+gains above 10\,Hz. Fitting our data, RMS scales approximately as the $-0.44$ power of
+the update rate (0.374\,m at 1\,Hz against 0.049\,m at 100\,Hz, that is, a factor of
+about 0.36 per decade) with no saturation over the whole range; since 1--10\,Hz already
+captures most of the benefit, however, 10\,Hz is a reasonable cost-effective default in
+engineering practice.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-7_sensitivity.png}
+  \caption{Effect of VO observation noise and position correction update rate on the
+    fused error floor (left: $\sigma_{\rm pos}$ sweep; right: update-rate sweep)}
+  \label{fig:sens}
+\end{figure}
+
+\subsection{Effect of Initial Alignment Error}
+After power-up or restart, the IMU inevitably carries an initial heading alignment error.
+To assess this factor in isolation we use a constant-velocity straight trajectory, set the
+initial heading error $\Delta\psi_0$ to $1^{\circ}$, $3^{\circ}$, $5^{\circ}$ and
+$10^{\circ}$, and disable gyro and accelerometer bias and white noise so that the INS-only
+error is driven by the initial alignment error alone.
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-point position error versus initial heading error, INS-only and fused}
+  \label{tab:align}
+  \begin{tabular}{ccc}
+    \hline
+    Initial heading error $\Delta\psi_0$ ($^{\circ}$) & INS-only end-point (m)
+      & Fused end-point (m) \\
+    \hline
+    1.0  & 5.24  & 0.15 \\
+    3.0  & 15.71 & 0.15 \\
+    5.0  & 26.17 & 0.15 \\
+    10.0 & 52.29 & 0.15 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:align} and Figure~\ref{fig:align} show that the INS-only end-point error
+matches the analytic expression $e_{\rm lat}\approx v t\sin\Delta\psi_0$ exactly, while
+position-aided fusion suppresses the error to the VO noise level from the very first
+aiding update and is essentially unaffected by initial heading errors of
+$1^{\circ}$--$10^{\circ}$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-8_alignment.png}
+  \caption{Position error for initial heading errors of $1^{\circ}$--$10^{\circ}$
+    (left: time evolution for the $5^{\circ}$ case; right: end-point error versus initial
+    alignment error)}
+  \label{fig:align}
+\end{figure}
+
+\subsection{Two-Dimensional Realignment-Cadence Design Chart}\label{sec:cadence}
+Section 5.3 gave the gyro-dominated realignment formula
+$t\approx(6E/(g_0\varepsilon))^{1/3}$. In a real system the accelerometer bias also
+produces the divergence $e_{\rm acc}\approx\tfrac12 b_a t^2$, so the unified design
+criterion takes the minimum of the two terms in (5.6). This section plots the required
+realignment cadence as a two-dimensional chart over the (gyro bias, accelerometer bias)
+plane.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Realignment cadence for representative IMU grades at different error bounds
+    $E$ (lunar $g_0=1.625$ $\mathrm{m/s^2}$)}\label{tab:cadence2d}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{cccc}
+    \hline
+    $E$ (m) & Nav.\ grade ($0.01^{\circ}$/h, 10$\mu$g)
+      & Tactical / ADIS16470 ($8^{\circ}$/h, 13$\mu$g)
+      & Consumer MEMS ($300^{\circ}$/h, 1\,mg) \\
+    \hline
+    10  & 7.5\,min & 1.6\,min & 0.5\,min \\
+    100 & 23.8\,min & 3.5\,min & 1.1\,min \\
+    500 & 53.2\,min & 6.0\,min & 1.8\,min \\
+    \hline
+  \end{tabular}
+\end{table}
+
+The colouring in Figure~\ref{fig:cadence2d} indicates how often realignment is needed to
+hold the pure-inertial position error within 100\,m. The ADIS16470 (tactical grade) sits
+in the 3--6\,min band; navigation grade can be relaxed to tens of minutes; consumer MEMS
+requires realignment on the order of a minute.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig5-9_realign2d.png}
+  \caption{Realignment cadence needed to hold pure-inertial error below 100\,m on the
+    Moon ($g_0=1.625$\,$\mathrm{m/s^2}$): a two-dimensional gyro-bias versus accelerometer-bias
+    design chart}
+  \label{fig:cadence2d}
+\end{figure}
+
+\subsection{Independent Recomputation of All Numerical Results}\label{sec:reverify}
+To rule out programming errors in any single implementation, we cross-check every key
+numerical result independently:
+\begin{enumerate}
+  \item[(1)] The Section~4 ``three motion modes $\times$ three strategies'' pure-inertial
+    recursion was re-implemented in Python from equations (3.1)--(3.13) and recomputed:
+    \textbf{all nine end-point errors reproduce}---stationary 155.8\,m / 4.39\,m /
+    $1.6\times10^{-14}$\,m, translation $8.65\times10^{5}$\,m / 62.56\,m / 58.91\,m,
+    circular 172.6\,m / 4.39\,m / 0.153\,m, deviating from Tables~\ref{tab:static}--\ref{tab:rot} by 0.0\%,
+    0.2\% and machine precision (stationary), 0.6\%, 0.1\%, 0.0\% (translation), and
+    0.0\%, 0.2\%, 2.0\% (circular---the 2.0\% comes purely from rounding 0.153\,m to the
+    two significant digits 0.15\,m, not from any difference in the reimplementation);
+    the orders of magnitude agree exactly. With a truth containing the tidal term, the
+    full formulas converge to numerical zero and ``orbital only neglected'' grows to
+    4.4\,m at 600\,s following $\tfrac12 a_{\rm tidal}t^2$; all Section~4 figures and
+    tables (Figs.~4.1--4.7, Table~\ref{tab:params}, Tables~\ref{tab:static}--\ref{tab:rot}) were regenerated from the recomputed values;
+  \item[(2)] The $t^2$/$t^3$ error model, the tidal magnitude
+    $2.4\times10^{-5}$\,$\mathrm{m/s^2}$ (Eq.~3.8), the relativistic magnitudes (Table~\ref{tab:relativity}) and
+    the realignment cadences of Table~\ref{tab:cadence2d} were each re-derived
+    analytically and are all self-consistent;
+  \item[(3)] The \S 5.2 lunar INS--VO fusion simulation was updated with the recomputed
+    values (Table~\ref{tab:fusion-result}, Figures~\ref{fig:fusion-traj}
+    and~\ref{fig:fusion-err}): INS-only end-point error 1818.2\,m (1911.4\,m in the
+    original MATLAB) and fused RMS 0.146\,m (originally 0.14\,m), the same orders of
+    magnitude;
+  \item[(4)] The \S 5.3 ADIS16470 simulation was updated after a full three-dimensional
+    strapdown recomputation (Table~\ref{tab:realvalidate}); the relation between the
+    INS-only growth rate and the analytic envelope is discussed in that section;
+  \item[(5)] The \S 5.4 NCLT pipeline was re-run end to end, including the quantitative
+    corruption test of the raw gyro, verification of the truth duration and distance, and
+    recomputation of the fusion; the conclusions agree with Table~\ref{tab:nclt};
+  \item[(6)] The \S 5.6 sensitivity sweeps (Tables~\ref{tab:sens-noise}
+    and~\ref{tab:sens-rate}, Figure~\ref{fig:sens}) and the analytic charts of
+    \S\S 5.7--5.8 (Figures~\ref{fig:align} and~\ref{fig:cadence2d}) were regenerated with
+    our recomputation scripts; the conclusions are unchanged;
+  \item[(7)] The \S\S 5.2--5.3 lunar fusion simulations were repeated over 20 random
+    seeds (same seeds 1000--1019, reproducing the archived percentile curves with zero
+    relative difference) and the \S 5.4 NCLT pipeline over 8 seeds; the fusion performance
+    conclusion holds in every repetition. Figures~\ref{fig:fusion-err}, \ref{fig:realvalidate}
+    and \ref{fig:nclt} have all been redrawn with the true 2.5th--97.5th empirical percentile
+    intervals, and every interval quoted in the text uses that same convention (correcting an
+    earlier inconsistency in which min--max extrema or 5th--95th percentiles had been labelled
+    ``95\% intervals''; script \texttt{\detokenize{recompute_mc_unified.py}}, archived statistics in \texttt{\detokenize{mc_unified_stats.json}});
+  \item[(8)] Regarding the 58.9\,m residual of the ``full formulas'' in translation mode
+    (see \S 4.3), three decisive tests were run with the same Python reimplementation:
+    after unifying the velocity sampling convention of the truth and solver sides, the
+    residual falls to $3.0\times10^{-18}$\,m (machine precision) and ``orbital only
+    neglected'' falls to 4.22\,m (within 2.2\% of the analytic 4.32\,m); the residual
+    shrinks strictly linearly with the step $\Delta t$; and the artifact amplitude scales
+    with $\omega_{fn}\propto v$ (exactly zero in the stationary mode, only about 10\% in
+    the circular mode). Together these establish the 58.9\,m as a
+    \textbf{discretisation artifact}, not a defect of the recursion formulas;
+  \item[(9)] The \S 5.5 EuRoC real-IMU recursion was implemented independently in the
+    same Python framework (Earth parameterisation): the $t^3$ amplitude deviates by
+    0.2\%--3.8\%, the $t^2$ law by 3\%--6\%, and the realignment criterion (5.6) by at
+    most 7\%---consistent with Table~\ref{tab:euroc-realign}. Gyrocompass alignment
+    recovers $|g|$ to within 0.4\% of nominal, and the up direction to within
+    $0.5^{\circ}$.
+\end{enumerate}
+The recomputation scripts (three-mode pure-inertial recomputation, the half-step sampling
+convention test, lunar fusion simulation, NCLT data pipeline, EuRoC real-IMU recursion
+against the divergence laws, and Monte-Carlo confidence bands) are submitted with the
+paper source.
+
+\newpage
+
+% ===================== CHAPTER 6 =====================
+\section{Conclusions and Outlook}
+
+\subsection{Total Error Budget Decomposition}
+Before stating conclusions we assemble the components quantified in this paper into a
+single budget, so that the boundary between what each part of the paper contributes is
+explicit (the companion of Table~\ref{tab:method-vs-total}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Total position-error budget: components, sources of quantification, and
+    representative magnitudes}
+  \label{tab:errbudget-decomp}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llll}
+    \toprule
+    Component & Quantified in & Evidence type & Representative value \\
+    \midrule
+    Methodological (term truncation) & \S 4 & simulation, noise-free &
+      4.4--$8.7\times10^{5}$\,m/600\,s (mode-dep.) \\
+    Device bias ($t^{2}$/$t^{3}$ laws) & \S 5.1, \S 5.3 & analytic + MC + real IMU &
+      $6.1\times10^{4}$\,m/30\,min (MEMS env.) \\
+    Initial alignment & \S 5.7 & sensitivity sweep & recovered $<1$ aiding cycle \\
+    Fusion residual & \S 5.2--5.4 & MC + real trajectories & $0.1$--$3$\,m (at VO noise) \\
+    Tidal term (retained) & \S 3.3, \S 4 & analytic & $2.4\times10^{-5}$\,$\mathrm{m/s^2}$
+      $\Rightarrow$ m-level/600\,s \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\noindent Validation layers and their limits: \emph{EuRoC (real IMU + independent
+truth)} validates the recursion implementation, the $t^{2}$/$t^{3}$ laws and the
+realignment criterion; \emph{NCLT (real motion profile)} validates the fusion
+framework. \textbf{Neither validates the lunar-specific terms}---the lunar-rotation
+and tidal conclusions rest on analytic derivation and noise-free simulation, and lack
+lunar-surface measurement; closing that gap requires a high-fidelity
+ephemeris-driven simulation or, ultimately, surface data.
+
+\subsection{Main Conclusions}
+We have derived systematically, in the selenocentric inertial frame, the strapdown
+inertial navigation recursion formulas that account for lunar rotation and the
+Earth--Moon tidal acceleration, giving complete mathematical statements of the attitude,
+velocity (with the tidal term) and position differential equations, and we have compared
+them systematically in MATLAB over three typical motion modes and three mechanisation
+strategies. The main conclusions are as follows.
+\begin{enumerate}
+  \item[(1)] The lunar rotation term $\Omega_{\rm rot}$ must be compensated explicitly in
+    lunar-surface strapdown formulas. Earth's orbital rate is about two and a half orders
+    of magnitude below its rotation rate (about 366 times), so the terrestrial rotation
+    effect can be absorbed by approximation; but the Moon's rotation rate is one order of
+    magnitude above the Earth's orbital rate and couples strongly with the transport term
+    $\boldsymbol{\omega}_{fn}$, so neglecting it amplifies the solution error by tens to
+    tens of thousands of times. (That amplification refers to the
+    \textbf{methodological error} of Section~4, i.e.\ the error of which terms the
+    recursion retains, with device bias excluded; the total error after adding device bias
+    is conclusion~(4) and Section~5. The largest figure, $8.7\times10^{5}$\,m in 600\,s,
+    occurs in the deliberately severe uniformly accelerated translation mode---a
+    sustained-acceleration stress test of the rotation--transport coupling, not a
+    representative rover profile; the stationary and circular modes, which bracket
+    typical rover dynamics, give 155.8\,m and 172.6\,m.)
+  \item[(2)] The Earth tidal term $\mathbf{a}_{\rm tidal}^n$ has limited influence on
+    short (hundreds of seconds to minutes) pure-inertial solutions, but it cannot be
+    neglected for missions spanning kilometres or running for long durations.
+  \item[(3)] The formulation extends to inertial navigation on the surface of any
+    solar-system satellite that is tidally locked or slowly rotating, including Titan,
+    Europa, Ganymede, Callisto and Io. The script \texttt{IMU2.m} already implements
+    parameterised switching covering those five bodies.
+  \item[(4)] Cross-validation against real device parameters (ADIS16470) and published
+    mission error budgets shows that pure inertial navigation on the Moon diverges to
+    hundreds of metres or kilometres within a few minutes and must be realigned every
+    1.6--3.5\,min to stay within 10--100\,m, whereas INS--VO fusion holds it stably at the
+    VO noise level ($\approx0.4$\,m), consistent with the error magnitudes of real
+    missions such as Apollo's LRV and Ingenuity. The ``accuracy ceiling---fusion
+    suppression---realignment cadence'' chain can directly support the error budgets and
+    navigation ConOps design of lunar missions such as Artemis, VIPER and LunaNet.
+  \item[(5)] The fusion algorithm is further validated on public real data: on the NCLT
+    real rover trajectory (1.55\,h / 6.5\,km, MS-25-class MEMS noise injected), INS-only
+    diverges to $2.0\times10^{6}$\,m by 3600\,s while 15-state ESKF fusion still holds the
+    error at 0.11--0.18\,m (RMS 0.17\,m; whole-run RMS median 2.5\,m over 8 independent
+    recomputation seeds, with the difference of convention explained in \S 5.4). On the
+    motion profile closest to lunar roving among our validations, and with an
+    independently recomputed data chain, this confirms that the effectiveness of fusion
+    does not rest on simulation assumptions. \textbf{Note:} ``real data'' here means the
+    \textbf{motion profile is taken from a measured rover trajectory}; the IMU
+    measurements are synthesised by differentiating that truth (because the raw NCLT gyro
+    carries an uncalibrated anomaly, see \S 5.4.1), so this conclusion should be stated as
+    ``the algorithm is validated on a real motion profile'' rather than ``the algorithm is
+    validated with real sensor data''.
+  \item[(6)] The fusion algorithm is robust to the characteristics of the observation
+    source and to initial conditions: the fused error floor is set mainly by the VO
+    observation noise, and each decade of update rate reduces the RMS by a factor of about
+    0.36 (with 1--10\,Hz capturing most of the benefit); even with initial heading errors of
+    $1^{\circ}$--$10^{\circ}$, position aiding restores the error to the VO noise level
+    within the first aiding cycle. These results show that the conclusion ``INS--VO fusion
+    suppresses inertial divergence'' does not depend on idealised initial values or a
+    particular observation configuration, and is therefore meaningful for real lunar
+    missions.
+  \item[(7)] The implementation of the recursion equations and the divergence laws of
+    \S 5.1 close the loop on \textbf{real hardware}: after re-parameterising equations
+    (3.1)--(3.13) into an Earth version, on the EuRoC real IMU (ADIS16448, 200\,Hz) with
+    Leica/Vicon truth the $t^3$ law reproduces to within 0.2\%--3.8\% (growth exponent
+    3.00), the $\tfrac12 b_a t^2$ law reproduces over the whole slow sequence to 3\%--6\%,
+    and the realignment criterion (5.6) reproduces to within 7\%; after full compensation
+    the residual grows as $t^2$ and is of the same order as the attitude leakage, matching
+    the mechanism of the second error contribution in \S\ref{sec:errcontrib}. This extends the evidence
+    for the correctness of the recursion formulas from simulation self-consistency to
+    device-level independent validation (\S 5.5).
+\end{enumerate}
+
+\subsection{Analysis of Error Contributions}\label{sec:errcontrib}
+Comparing the end-point errors of the three strategies, the systematic error sources of
+lunar-surface inertial navigation reduce to four.
+\begin{enumerate}
+  \item[(1)] The Coriolis compensation associated with the rotation coupling term
+    $\boldsymbol{\omega}_{in}^n$. This term is amplified linearly with vehicle speed and is
+    the dominant source of hundred-metre to kilometre errors in translation;
+  \item[(2)] Attitude divergence associated with the same rotation coupling term
+    $\boldsymbol{\omega}_{in}^n$. It makes the navigation-frame attitude depart from the
+    true attitude over long times, degrading the accuracy of the specific-force projection
+    $\mathbf{C}_b^n \mathbf{f}^b$;
+  \item[(3)] The Earth tidal acceleration $\mathbf{a}_{\rm tidal}^n$, of magnitude about
+    $2.4\times10^{-5}$\,$\mathrm{m/s^2}$ (Eq.~3.8). It accumulates as a constant bias in the
+    inertial frame and appears as a metre-level end-point error ($\approx4.4$\,m at 600\,s);
+  \item[(4)] Relativistic effects. The order-of-magnitude analysis of \S 3.5 shows that
+    the special-relativistic kinematic correction, de Sitter geodetic precession and
+    Lense--Thirring dragging each affect the 1\,h pure-inertial position solution by at most
+    $1.2\times10^{-4}$\,m (special relativistic is largest; de Sitter and Lense--Thirring are
+    both at the $10^{-7}$\,m level; see \S 3.5), far below the hundred-metre to
+    kilometre error floor introduced by device bias, so they may be neglected in the
+    mechanisation. Gravitational redshift and the Sagnac delay do not affect the inertial
+    recursion itself, but they enter the fusion filter through pseudorange drift (about
+    17.2\,km/day if the clock offset is uncompensated) and ranging bias (about 3\,cm) in
+    timing or ranging external aid channels; they are error sources at the level of aid
+    modelling rather than of inertial recursion.
+\end{enumerate}
+
+\subsection{Limitations and Future Work}\label{sec:limits}
+The Section~4 comparison across three motion modes deliberately omits IMU sensor noise
+and bias in order to foreground the methodological error (supplied instead by
+\S\S 5.3, 5.4 and 5.5 using real ADIS16470 parameters, real NCLT data and a real EuRoC
+IMU respectively), and it does not account for the effect of complex lunar terrain on
+attitude dynamics. Future work may extend in the following directions.
+\begin{enumerate}
+  \item[(1)] Fold gyro bias, accelerometer bias and random walk into the simulation and
+    quantify how sensor error and methodological error superpose. This limitation is
+    partly mitigated already: \S 5.3 cross-validates against real ADIS16470 bias and noise
+    densities, \S 5.4 against the real NCLT rover trajectory (MS-25 class), and \S 5.5
+    reproduces the implementation and the $t^2$/$t^3$ divergence laws and the realignment
+    criterion on a real EuRoC IMU (ADIS16448); the realignment cadence could still be
+    recomputed for higher grades (tactical/space grade, space-qualified);
+  \item[(2)] Account for non-ideal factors such as vehicle vibration, regolith reaction
+    torques and thermal drift;
+  \item[(3)] \S 3.5 has assessed the magnitudes of the relativistic effects and shown them
+    negligible for the pure-inertial mechanisation ($\le 1.2\times10^{-4}$\,m over 1\,h, more than
+    ten orders of magnitude below the 1\,h classical error floor); but for centimetre-level timing/ranging
+    external aid channels, gravitational redshift and Sagnac compensation remain
+    necessary. A multi-source fusion recursion with a clock-offset state could be built
+    under a full general-relativistic metric, promoting relativistic corrections from
+    ``order-of-magnitude argument'' to ``online estimation'';
+  \item[(4)] Use the formulas of this paper as a basis for GNSS/INS, vision/INS and
+    celestial/INS multi-source fusion studies, corresponding to the hybrid navigation
+    architecture of Apollo's LRV, and provide a complete navigation solution for future
+    lunar mobility platforms.
+\end{enumerate}
+
+\newpage
+
+% ===================== REFERENCES =====================
+\begin{thebibliography}{99}
+\bibitem{limaodeng2025} Li M D, Zhang X H, Ding Y L, \emph{et al.}
+  Research Progress on Autonomous Navigation Technology for Landing and Roaming of
+  Extraterrestrial Surface Detectors. \emph{Journal of Deep Space Exploration}
+  (in Chinese), 2025, 12(2): 110--123.
+  \url{https://www.spacejournal.cn/sktcxb/cn/article/doi/10.15982/j.issn.2096-9287.2025.20240085}.
+\bibitem{smithmastin1973} Smith E C, Mastin W C.
+  Lunar Roving Vehicle Navigation System Performance Review.
+  NASA Technical Note NASA TN D-7469, George C. Marshall Space Flight Center, 1973.
+\bibitem{woodman2007} Woodman O J.
+  An Introduction to Inertial Navigation.
+  University of Cambridge, Technical Report UCAM-CL-TR-696, 2007.
+\bibitem{savage1998} Savage P G.
+  Strapdown Inertial Navigation Integration Algorithm Design Part 1: Attitude Algorithms
+  and Part 2: Velocity and Position Algorithms.
+  \emph{Journal of Guidance, Control, and Dynamics}, 1998, 21(1): 19--28; 21(2): 208--221.
+\bibitem{groves2013} Groves P D.
+  \emph{Principles of GNSS, Inertial, and Multisensor Integrated Navigation Systems}
+  (2nd ed.). Artech House, 2013.
+\bibitem{lizh2016} Li Zhenghang, Huang Jinsong.
+  \emph{GPS Surveying and Data Processing} (3rd ed.).
+  Wuhan University Press, 2016. (In Chinese)
+\bibitem{yan2019} Yan Gongmin, Weng Jun.
+  \emph{Strapdown Inertial Navigation Algorithms and Integrated Navigation Principles}.
+  Xi'an: Northwestern Polytechnical University Press, 2019. (In Chinese)
+\bibitem{cnsa2019} China National Space Administration.
+  Chang'e-4 Mission Press Conference Materials, 2019. (In Chinese)
+\bibitem{tidallock} Wikipedia contributors.
+  Tidal locking. \emph{Wikipedia, The Free Encyclopedia}.
+  \url{https://en.wikipedia.org/wiki/Tidal_locking}, accessed 2025.
+\bibitem{mckee2025} McKee P D.
+  A Survey of Autonomous Navigation Techniques Applicable to Lunar Surface Exploration.
+  AAS 25-173, 2025.
+\bibitem{adis16470} Analog Devices.
+  ADIS16470: Wide Dynamic Range, Miniature MEMS IMU Data Sheet (Rev.\ C), 2017.
+\bibitem{nclt2016} Carlevaris-Bianco N, Ushani A K, Eustice R M.
+  University of Michigan North Campus Long-Term Vision and LIDAR Dataset.
+  \emph{The International Journal of Robotics Research}, 2016, 35(9): 1023--1035.
+\bibitem{burri2016} Burri M, Nikolic J, Gohl P, \emph{et al.}
+  The EuRoC Micro Aerial Vehicle Datasets.
+  \emph{The International Journal of Robotics Research}, 2016, 35(10): 1157--1163.
+\bibitem{ms25} Lord MicroStrain.
+  3DM-GX3-25: Rugged Industrial-Grade IMU/INS Data Sheet, 2012.
+\bibitem{ciufolini1995} Ciufolini I, Wheeler J A.
+  \emph{Gravitation and Inertia}. Princeton University Press, 1995.
+\bibitem{everitt2011} Everitt C W F, \emph{et al.}
+  Gravity Probe B: Final Results of a Space Experiment to Test General Relativity.
+  \emph{Physical Review Letters}, 2011, 106: 221101.
+\bibitem{archinal2018} Archinal B A, Acton C H, A'Hearn M F, \emph{et al.}
+  Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015.
+  \emph{Celestial Mechanics and Dynamical Astronomy}, 2018, 130(3): 22.
+\bibitem{park2021} Park R S, Folkner W M, Williams J G, \emph{et al.}
+  The JPL Planetary and Lunar Ephemerides DE440 and DE441.
+  \emph{The Astronomical Journal}, 2021, 161(3): 105.
+\bibitem{acton1996} Acton C H.
+  Ancillary data services of NASA's Navigation and Ancillary Information Facility.
+  \emph{Planetary and Space Science}, 1996, 44(1): 65--70.
+\bibitem{zuber2013} Zuber M T, Smith D E, Lehman D H, \emph{et al.}
+  Gravity Recovery and Interior Laboratory (GRAIL): Mapping the Lunar Interior from Crust
+  to Core. \emph{Space Science Reviews}, 2013, 178(1): 3--24.
+\end{thebibliography}
+
+\newpage
+
+% ===================== APPENDIX =====================
+\section*{Appendix: The \texttt{IMU2.m} Simulation Script}
+\markboth{Appendix: The \texttt{IMU2.m} Simulation Script}
+  {Appendix: The \texttt{IMU2.m} Simulation Script}
+The core structure of the lunar-surface strapdown simulation script \texttt{IMU2.m} is
+reproduced below; the complete script is available as a source file. Two notes apply.
+First, the listing uses the North--East--Down (NED) convention, which is equivalent to the
+East--North--Up (ENU) writing of Sections~2--3 under $(E,N,U)=(N,E,-D)$; every Section~4
+error is reported as a Euclidean norm and is unaffected by this convention. Second, in
+the original script \texttt{yaw\_dot} was obtained by differentiating the \texttt{atan2}
+heading directly, which produces a spurious $-2\pi/\Delta t$ spike whenever the heading
+crosses $\pm\pi$ (once per revolution; the net effect nearly cancels, but it did introduce
+a non-physical spike into the original Figure~4.7). Both the listing below and
+Figure~4.7 use the unwrapped version.
+
+\noindent\textbf{Listing 1}\quad \texttt{IMU2.m} (lunar-surface strapdown simulation
+script, noise-free)
+
+\begin{verbatim}
+%% INS_tide_sim_script.m
+% 3-D INS simulation script (noise-free), including rotation and tidal force (linear approx.)
+% User parameter block (edit directly)
+clear; clc; close all;
+
+% ========== User settings (edit as needed) ==========
+celestial_body = 'Moon';      % choose 'Moon' | 'Titan' | 'Ganymede' | 'Callisto' | 'Io' | 'Europa'
+motion_mode    = 'rotation';  % choose 'stationary' | 'translation' | 'rotation'
+
+% -------------- Celestial-body parameters --------------
+switch celestial_body
+    case 'Moon'
+        celestial.name = 'Moon';
+        celestial.a = 1737400.0;
+        celestial.f = 0.00121;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 2.6617e-6;
+        celestial.g0 =  1.625;
+        celestial.GM = 3.986004418e14;      % gravitational parameter of the Earth
+        celestial.R  = 3.844e8;
+    case 'Titan'
+        celestial.name = 'Titan';
+        celestial.a = 2575000.0;
+        celestial.f = 0.00233;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.56e-6;
+        celestial.g0 = 1.352;
+        celestial.GM = 3.7931187e16;
+        celestial.R  = 1.222e9;
+    case 'Ganymede'
+        celestial.name = 'Ganymede';
+        celestial.a = 2634100.0;
+        celestial.f = 0.0013;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 1.016e-5;
+        celestial.g0 = 1.428;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 1.0704e9;
+    case 'Callisto'
+        celestial.name = 'Callisto';
+        celestial.a = 2410300.0;
+        celestial.f = 0.0034;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.36e-6;
+        celestial.g0 = 1.235;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 1.8827e9;
+    case 'Io'
+        celestial.name = 'Io';
+        celestial.a = 1821600.0;
+        celestial.f = 0.0029;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 4.11e-5;
+        celestial.g0 = 1.796;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 4.217e8;
+    case 'Europa'
+        celestial.name = 'Europa';
+        celestial.a = 1560800.0;
+        celestial.f = 0.0011;
+        celestial.e2 = celestial.f*(2-celestial.f);
+        celestial.Omega = 2.05e-5;
+        celestial.g0 = 1.315;
+        celestial.GM = 1.26686534e17;
+        celestial.R  = 6.711e8;
+    otherwise
+        error('Undefined celestial body');
+end
+
+% -------------- Motion-mode parameters --------------
+switch motion_mode
+    case 'stationary'  % stationary
+        motion.a0 = [0;0;0];    % initial acceleration (NED)
+        motion.w0 = [0;0;0];    % initial angular rate (body)
+        motion.v0 = [0;0;0];    % initial velocity (NED)
+    case 'translation' % translation
+        motion.a0 = [10;0;0];   % initial acceleration (NED)
+        motion.w0 = [0;0;0];
+        motion.v0 = [0;0;0];
+    case 'rotation' % uniform circular motion
+        motion.a0 = [0;0;0];
+        motion.w0 = [0;0;0.1];  % angular rate about the local-down axis (rad/s)
+        motion.v0 = [10;0;0];   % initial tangential velocity (NED); here 10 m/s north
+    otherwise
+        error('Unknown motion type');
+end
+
+% -------------- Other initial settings --------------
+lat0_deg = 0;    % initial latitude (deg)
+lon0_deg = 0;    % initial longitude (deg)
+h0 = 50.0;       % initial height (m)
+
+dt = 0.01;       % sampling period (s)
+T  = 600.0;      % total time (s)
+N = round(T/dt);
+time = (0:N-1)*dt;
+
+rot_radius = 100;    % m
+
+% -------------- Preallocation and initial conditions --------------
+lat_true = zeros(1,N); lon_true = zeros(1,N); h_true = zeros(1,N);
+lat_est  = zeros(1,N); lon_est  = zeros(1,N); h_est  = zeros(1,N);
+vel_true = zeros(3,N); vel_est = zeros(3,N);
+q_true   = zeros(4,N); q_est = zeros(4,N);
+f_b = zeros(3,N); omega_ib_b = zeros(3,N);
+
+lat_true(1) = deg2rad(lat0_deg);
+lon_true(1) = deg2rad(lon0_deg);
+h_true(1) = h0;
+lat_est(1) = lat_true(1); lon_est(1) = lon_true(1); h_est(1) = h_true(1);
+
+q_true(:,1) = euler2quat(0,0,0);
+q_est(:,1)  = q_true(:,1);
+
+vel_true(:,1) = motion.v0(:);
+vel_est(:,1)  = motion.v0(:);
+
+a = celestial.a; e2 = celestial.e2;
+Omega_body = celestial.Omega;
+g0 = celestial.g0;
+
+R_ext_ecef = [celestial.R; 0; 0];
+GM_ext = celestial.GM;
+e_ext = R_ext_ecef / norm(R_ext_ecef);
+
+omega_rot = motion.w0(3);
+if abs(omega_rot) < 1e-12
+    theta0 = 0;
+else
+    v0 = motion.v0(:);
+    if all(abs(v0) < 1e-9)
+        theta0 = 0;
+    else
+        denom = omega_rot * rot_radius;
+        theta0 = atan2(-v0(1)/denom, v0(2)/denom);
+    end
+end
+
+yaw_true = zeros(1,N);
+if norm(vel_true(:,1)) > 0
+    yaw_true(1) = atan2(vel_true(2,1), vel_true(1,1));
+else
+    yaw_true(1) = 0;
+end
+
+%% ========== Main loop: generate truth and IMU output (tide included) ==========
+for k = 2:N
+    t = time(k);
+    if strcmp(motion_mode,'stationary')
+        vel_true(:,k) = vel_true(:,k-1);
+        yaw_true(k) = yaw_true(k-1);
+    elseif strcmp(motion_mode,'translation')
+        a_nav_cmd = motion.a0(:);
+        vel_true(:,k) = vel_true(:,k-1) + a_nav_cmd * dt;
+        if norm(vel_true(:,k)) > 1e-12
+            yaw_true(k) = atan2(vel_true(2,k), vel_true(1,k));
+        else
+            yaw_true(k) = yaw_true(k-1);
+        end
+    elseif strcmp(motion_mode,'rotation')
+        theta = theta0 + omega_rot * t;
+        r_rel_ned = [ rot_radius * cos(theta);
+                      rot_radius * sin(theta);
+                      0 ];
+        v_rel_ned = [ -omega_rot * rot_radius * sin(theta);
+                       omega_rot * rot_radius * cos(theta);
+                       0 ];
+        vel_true(:,k) = v_rel_ned;
+        if norm(vel_true(:,k)) > 1e-12
+            yaw_true(k) = atan2(vel_true(2,k), vel_true(1,k));
+        else
+            yaw_true(k) = yaw_true(k-1);
+        end
+    else
+        error('Unknown motion_mode');
+    end
+
+    acc_nav = (vel_true(:,k) - vel_true(:,k-1)) / dt;
+
+    q_true(:,k) = euler2quat(0,0,yaw_true(k));
+    Cb2n = quat2dcm(q_true(:,k));
+    Cn2b = Cb2n';
+
+    lat_km1 = lat_true(k-1);
+    h_km1 = h_true(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    omega_ie_n = Omega_body * [ cos(lat_km1); 0; -sin(lat_km1) ];
+    omega_en_n = [ vel_true(2,k)/(RN + h_km1);
+                  -vel_true(1,k)/(RM + h_km1);
+                  - vel_true(2,k)*tan(lat_km1)/(RN + h_km1) ];
+    omega_in_n = omega_ie_n + omega_en_n;
+
+    lat_cur = lat_true(k-1); lon_cur = lon_true(k-1); h_cur = h_km1;
+    Nphi = a / sqrt(1 - e2 * sin(lat_cur)^2);
+    x = (Nphi + h_cur) * cos(lat_cur) * cos(lon_cur);
+    y = (Nphi + h_cur) * cos(lat_cur) * sin(lon_cur);
+    z = (Nphi*(1-e2) + h_cur) * sin(lat_cur);
+    r_point_ecef_base = [x; y; z];
+
+    if strcmp(motion_mode,'rotation')
+        r_local_ned = r_rel_ned;
+    else
+        r_local_ned = [0;0;0];
+    end
+
+    C_ecef2ned = [ -sin(lat_cur)*cos(lon_cur), -sin(lat_cur)*sin(lon_cur),  cos(lat_cur);
+                   -sin(lon_cur),               cos(lon_cur),                0;
+                   -cos(lat_cur)*cos(lon_cur), -cos(lat_cur)*sin(lon_cur), -sin(lat_cur) ];
+    C_ned2ecef = C_ecef2ned';
+    r_local_ecef = C_ned2ecef * r_local_ned;
+
+    r_point_ecef = r_point_ecef_base + r_local_ecef;
+
+    Rnorm = norm(R_ext_ecef);
+    e = e_ext;
+    a_tide_ecef = (GM_ext / Rnorm^3) * ( 3*(e' * r_point_ecef) * e - r_point_ecef );
+
+    a_tide_ned = C_ecef2ned * a_tide_ecef;
+
+    g_n = [0;0;g0];
+    coriolis_term = cross(2*omega_ie_n + omega_en_n, vel_true(:,k));
+    acc_effective_nav = acc_nav - g_n + coriolis_term - a_tide_ned;
+    f_b(:,k) = Cn2b * acc_effective_nav;
+
+    dyaw = yaw_true(k) - yaw_true(k-1);
+    dyaw = dyaw - 2*pi*round(dyaw/(2*pi));   % unwrap: naive differencing across +/-pi yields a -2*pi/dt spike
+    yaw_dot = dyaw / dt;
+    omega_nb_b = [0; 0; yaw_dot];
+    omega_in_b = Cn2b * omega_in_n;
+    omega_ib_b(:,k) = omega_nb_b + omega_in_b;
+
+    vN = vel_true(1,k); vE = vel_true(2,k); vD = vel_true(3,k);
+    lat_true(k) = lat_true(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_true(k) = lon_true(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_true(k) = h_true(k-1) - vD * dt;
+end
+
+%% ========== INS forward integration (solver, tidal force excluded) ==========
+vel_est(:,1) = motion.v0(:);
+q_est(:,1) = euler2quat(0,0,0);
+lat_est(1) = lat_true(1); lon_est(1) = lon_true(1); h_est(1) = h_true(1);
+
+for k = 2:N
+    lat_km1 = lat_est(k-1); h_km1 = h_est(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    omega_ie_n = Omega_body * [cos(lat_km1); 0; -sin(lat_km1)];
+    omega_en_n = [ vel_est(2,k-1)/(RN + h_km1);
+                  -vel_est(1,k-1)/(RM + h_km1);
+                  - vel_est(2,k-1)*tan(lat_km1)/(RN + h_km1) ];
+    omega_in_n = omega_ie_n + omega_en_n;
+
+    Cb2n_est = quat2dcm(q_est(:,k-1)); Cn2b_est = Cb2n_est';
+    omega_ib = omega_ib_b(:,k);
+    omega_in_b_est = Cn2b_est * omega_in_n;
+    omega_nb_b_est = omega_ib - omega_in_b_est;
+
+    dq = smallAngleQuat(omega_nb_b_est * dt);
+    q_est(:,k) = quatmultiply(q_est(:,k-1), dq);
+    q_est(:,k) = q_est(:,k) / norm(q_est(:,k));
+
+    Cb2n_est = quat2dcm(q_est(:,k));
+    g_n = [0;0;g0];
+    v_dot = Cb2n_est * f_b(:,k) + g_n - cross(2*omega_ie_n + omega_en_n, vel_est(:,k-1));
+    vel_est(:,k) = vel_est(k-1) + v_dot * dt;
+
+    vN = vel_est(1,k); vE = vel_est(2,k); vD = vel_est(3,k);
+    lat_est(k) = lat_est(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_est(k) = lon_est(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_est(k)   = h_est(k-1) - vD * dt;
+end
+
+%% ========== INS forward integration (solver, tidal force + rotation excluded) ==========
+vel_est2(:,1) = motion.v0(:);
+q_est2(:,1) = euler2quat(0,0,0);
+lat_est2(1) = lat_true(1); lon_est2(1) = lon_true(1); h_est2(1) = h_true(1);
+
+for k = 2:N
+    omega_nb_b_est = omega_ib_b(:,k);
+    dq = smallAngleQuat(omega_nb_b_est * dt);
+    q_est2(:,k) = quatmultiply(q_est2(:,k-1), dq);
+    q_est2(:,k) = q_est2(:,k) / norm(q_est2(:,k));
+
+    Cb2n_est2 = quat2dcm(q_est2(:,k));
+    g_n = [0;0;g0];
+    v_dot = Cb2n_est2 * f_b(:,k) + g_n;
+    vel_est2(:,k) = vel_est2(k-1) + v_dot * dt;
+
+    lat_km1 = lat_est2(k-1); h_km1 = h_est2(k-1);
+    sinlat = sin(lat_km1);
+    RM = a*(1-e2) / ( (1 - e2*sinlat^2)^(3/2) );
+    RN = a / sqrt(1 - e2*sinlat^2);
+
+    vN = vel_est2(1,k); vE = vel_est2(2,k); vD = vel_est2(3,k);
+    lat_est2(k) = lat_est2(k-1) + (vN / (RM + h_km1)) * dt;
+    lon_est2(k) = lon_est2(k-1) + (vE / ((RN + h_km1)*cos(lat_km1))) * dt;
+    h_est2(k)   = h_est2(k-1) - vD * dt;
+end
+
+%% ========== Sub-functions ==========
+function q = euler2quat(roll,pitch,yaw)
+    cr = cos(roll/2); sr = sin(roll/2);
+    cp = cos(pitch/2); sp = sin(pitch/2);
+    cy = cos(yaw/2); sy = sin(yaw/2);
+    q0 = cr*cp*cy + sr*sp*sy;
+    q1 = sr*cp*cy - cr*sp*sy;
+    q2 = cr*sp*cy + sr*cp*sy;
+    q3 = cr*cp*sy - sr*sp*cy;
+    q = [q0; q1; q2; q3];
+end
+
+function C = quat2dcm(q)
+    q0=q(1); q1=q(2); q2=q(3); q3=q(4);
+    C = [ q0^2+q1^2-q2^2-q3^2, 2*(q1*q2 - q0*q3),     2*(q1*q3 + q0*q2);
+          2*(q1*q2 + q0*q3),   q0^2-q1^2+q2^2-q3^2,   2*(q2*q3 - q0*q1);
+          2*(q1*q3 - q0*q2),   2*(q2*q3 + q0*q1),     q0^2-q1^2-q2^2+q3^2 ];
+end
+
+function q = quatmultiply(q1,q2)
+    a0=q1(1); a1=q1(2); a2=q1(3); a3=q1(4);
+    b0=q2(1); b1=q2(2); b2=q2(3); b3=q2(4);
+    q0 = a0*b0 - a1*b1 - a2*b2 - a3*b3;
+    q1c = a0*b1 + a1*b0 + a2*b3 - a3*b2;
+    q2c = a0*b2 - a1*b3 + a2*b0 + a3*b1;
+    q3c = a0*b3 + a1*b2 - a2*b1 + a3*b0;
+    q = [q0; q1c; q2c; q3c];
+end
+
+function dq = smallAngleQuat(dtheta)
+    th = norm(dtheta);
+    if th < 1e-8
+        dq = [1; 0.5*dtheta(1); 0.5*dtheta(2); 0.5*dtheta(3)];
+        dq = dq / norm(dq);
+    else
+        u = dtheta / th;
+        dq = [cos(th/2); u(1)*sin(th/2); u(2)*sin(th/2); u(3)*sin(th/2)];
+    end
+end
+\end{verbatim}
+
+\newpage
+
+% ===================== ACKNOWLEDGEMENTS =====================
+\section*{Acknowledgements}
+\markboth{Acknowledgements}{Acknowledgements}
+
+This work grew out of my interest in lunar exploration. On crewed lunar landings and
+long-duration surface missions, autonomous positioning in the absence of satellite
+navigation remains an unsolved problem. After reading surveys of lunar-surface navigation
+(Li \emph{et al.} \cite{limaodeng2025}; McKee \cite{mckee2025}) and the historical record of the Apollo
+Lunar Roving Vehicle, I noticed that existing studies largely carry terrestrial recursion
+formulas over unchanged, with little quantitative basis for deciding whether the lunar
+rotation and Earth--Moon tidal terms should be kept. I chose the topic as ``recursion formulas and error budget for lunar-surface strapdown
+inertial navigation'', focused on three questions: whether the rotation and tidal terms
+must be compensated explicitly, how to quantify the accuracy ceiling of pure inertial
+navigation, and how well INS--visual-odometry fusion performs.
+
+The work was divided as follows. The choice of topic, the literature survey and the
+technical route were mine; the research plan was formed after close reading of surveys and
+mission reports on lunar autonomous and inertial navigation. The derivations and theoretical analysis (Sections~2--3 and
+the error mechanisms of Section~4) are entirely mine. The simulation implementation and
+the comparison across three motion modes (Section~4, the appendix listing \texttt{IMU2.m},
+and the figures) are mine. The real-data validation and the independent recomputation
+(the NCLT pipeline of Section~5, the EuRoC real-IMU cross-check, the ADIS16470
+validation, the Monte-Carlo experiments and the independent verification of every number)
+are mine. The paper was written by me.
+
+Three difficulties are worth recording. First, the KITTI dataset turned out to be
+corrupted, with misaligned sensor columns, and could not be repaired after testing; I
+abandoned it and reported that honestly, switching to the NCLT dataset, whose motion
+profile is closer to lunar roving. Second, the raw NCLT gyro stream carries an
+uncalibrated anomaly: it still reports strong spurious rates during static segments that
+are almost uncorrelated with the true heading. After cross-checking against two
+independent references I switched to synthesising IMU measurements by differentiating the
+true trajectory and injecting MEMS noise. Third, checking the consistency of every number
+and figure in the paper was a large task, resolved by writing independent recomputation
+scripts that cross-verify the key values of Sections~3, 4 and 5 one by one.
+
+\textbf{Use of generative AI.} The conception of the topic, the research design, the core
+derivations, the implementation of the simulations and the judgement of the conclusions
+are all my own work; generative AI was used only as an assistant, in two stages.
+
+The first stage, from 13 to 15 September 2026, covered finalising the paper and checking
+the data. The tool was ZCode (a desktop AI programming assistant from Z.ai / Zhipu), with
+models GLM-5.3-Flash, GLM-5.3 and Qwen3.8-Flash-Next; I asked about 30 questions in
+total.
+
+The second stage, in October 2026, covered self-review and errata correction. The tool
+was WorkBuddy (a desktop AI assistant) with Agnes-2.5-flash and similar models. In its
+first half it was used to track down typos and order-of-magnitude errors throughout the
+paper, to re-derive symbols independently (including a sign-consistency check of the
+transport-rate coefficient in the velocity equation of Section~3), to cross-recompute
+numerical results, and to recompile the revised edition. In its second half it supported
+one new item of real-data validation: running the recursion equations of this paper on the
+public EuRoC dataset and comparing them with the $t^2$/$t^3$ divergence laws and the
+realignment criterion (\S 5.5). The choice of that experiment, the writing of the scripts,
+the analysis of the results and the decision on which conclusions to draw were all mine;
+the AI assisted only in writing and debugging the data-pipeline code and in formatting the
+result tables.
+
+A third stage, from November to December 2026, covered repeated review, convention
+unification and final preparation using the same WorkBuddy tool. In that stage it assisted
+with independent recomputation and errata in relativistic order-of-magnitude formulas
+(correcting a moment-of-inertia versus angular-momentum unit conflation in Lense--Thirring),
+database verification of every bibliography entry (removing two unverifiable references and
+replacing them with verified sources, and correcting authors, volumes and pages), and the
+unification and recomputation of coordinate-frame, unit, error-dimension and Monte-Carlo
+percentile-band conventions and figures. Every change in that stage was based on re-runnable
+scripts and public records checked against CrossRef, NASA NTRS and journal websites.
+
+All three stages served the same five purposes: writing and debugging simulation scripts to
+recompute error formulas and figure data; processing public datasets (NCLT and EuRoC) and
+verifying the numbers in the paper; typesetting the formulas and checking the symbols;
+correcting the formatting; and polishing the Chinese and English text. Every formula,
+piece of code and numerical conclusion produced by the AI was checked by me item by item
+before being adopted; the choice and treatment of datasets were decided by me and are
+explained in the paper.
+
+\textbf{Reproducibility.} All figures and numbers in this paper can be regenerated from
+the accompanying scripts, which are submitted with the source: the three-mode pure-inertial
+recomputation, the half-step sampling convention test, the lunar fusion simulation, the
+NCLT data pipeline, the EuRoC real-IMU recursion against the divergence laws, and the
+Monte-Carlo confidence bands.
+
+\end{document}

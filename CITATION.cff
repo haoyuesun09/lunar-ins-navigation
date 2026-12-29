@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the archived preprint."
+title: "Lunar-Surface Strapdown Inertial Navigation: Recursion Formulas and Error Budget"
+type: article
+authors:
+  - family-names: Sun
+    given-names: Haoyue
+    orcid: "https://orcid.org/0009-0005-9220-2607"
+    affiliation: "Beijing No. 101 Middle School, Beijing, China"
+year: 2026
+month: 12
+doi: 10.5281/zenodo.25741989
+url: https://doi.org/10.5281/zenodo.25741989
+license: CC-BY-NC-ND-4.0
+keywords:
+  - lunar-surface inertial navigation
+  - tidal acceleration
+  - strapdown integration
+  - rotation compensation
+  - error analysis

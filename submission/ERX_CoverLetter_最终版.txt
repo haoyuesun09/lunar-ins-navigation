@@ -1,0 +1,14 @@
+Dear Editor,
+
+I am submitting the manuscript entitled "Lunar-Surface Strapdown Inertial Navigation: Recursion Formulas and Error Budget" for consideration in Engineering Research Express.
+
+The work derives complete lunar-surface strapdown inertial navigation recursion formulas in the selenocentric inertial frame, explicitly retaining lunar rotation and the Earth-induced tidal acceleration, and identifies an exact three-term cancellation by the Jacobi identity in the velocity update. It further gives an analytic pure-inertial accuracy ceiling with a closed-form realignment-cadence criterion, and validates the fusion framework and the t^2 / t^3 divergence laws on public real IMU and trajectory datasets (NCLT and EuRoC). The methodological error of term truncation is carefully separated from total error including device bias, and the validity boundary of terrestrial validation data is stated explicitly.
+
+This is an independent single-author study. All derivations, simulations, numerical checks and figures are reproducible from the accompanying scripts. No simultaneous submission is in progress. AI tools were used only for numerical cross-checking, formatting and language polishing.
+
+An author's original version of this manuscript has been archived as a preprint on Zenodo (DOI: 10.5281/zenodo.25741989). This is disclosed in accordance with IOP Publishing's pre-submission preprint policy.
+
+Sincerely,
+Haoyue Sun (Jude Sun)
+Beijing No. 101 Middle School, Beijing, China
+haoyuesun09@outlook.com
